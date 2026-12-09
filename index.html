@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kiến trúc hệ thống ATS</title>
-<meta name="description" content="Kiến trúc hệ thống giao dịch tự động ATS v1.0: luồng giao dịch, trục backtest, đối chiếu năng lực và lộ trình nâng cấp.">
+<title>Kiến trúc Auto Trading System</title>
+<meta name="description" content="Kiến trúc Auto Trading System (hệ thống giao dịch tự động) v1.0: luồng giao dịch, trục backtest, đối chiếu năng lực và lộ trình nâng cấp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -251,7 +251,7 @@ svg.map[hidden]{display:none !important}
 </head>
 <body>
 <header class="top">
-  <h1>Kiến trúc hệ thống ATS</h1>
+  <h1>Kiến trúc Auto Trading System</h1>
   <span class="badge" id="verBadge">v1.0</span>
   <span class="ver" id="verDate"></span>
   <span class="sp"></span>
@@ -811,7 +811,7 @@ function qa(sel){ return Array.prototype.slice.call(document.querySelectorAll(se
 /* ---------- Đầu trang / cuối trang ---------- */
 document.getElementById("verBadge").textContent = CURRENT.ver;
 document.getElementById("verDate").textContent = "Cập nhật " + CURRENT.date;
-document.getElementById("foot").innerHTML = "Kiến trúc hệ thống ATS " + esc(CURRENT.ver) + " · cập nhật " + esc(CURRENT.date) +
+document.getElementById("foot").innerHTML = "Kiến trúc Auto Trading System " + esc(CURRENT.ver) + " · cập nhật " + esc(CURRENT.date) +
   ". Tài liệu mô tả kiến trúc kỹ thuật, không phải lời khuyên đầu tư. Giao dịch tài chính có rủi ro mất vốn; kết quả quá khứ không bảo đảm kết quả tương lai.";
 
 /* ---------- Cây ---------- */
@@ -866,7 +866,7 @@ function flow(ids){ return '<ol class="pts">' + ids.map(function(k){ var e = EDG
 function showOverview(){
   var c = {ok:0,part:0,miss:0,info:0}; ROWS.forEach(function(r){ c[r.c]++; });
   var gaps = ROWS.filter(function(r){ return r.c === "miss" || r.c === "part"; });
-  return '<div class="crumb">Tổng quan · ' + esc(CURRENT.ver) + ' · cập nhật ' + esc(CURRENT.date) + '</div><h2>Kiến trúc và năng lực hệ thống ATS</h2>' +
+  return '<div class="crumb">Tổng quan · ' + esc(CURRENT.ver) + ' · cập nhật ' + esc(CURRENT.date) + '</div><h2>Kiến trúc và năng lực Auto Trading System</h2>' +
     '<p class="sub">28 hạng mục đối chiếu, xếp theo khối của hệ thống giao dịch (25 mục) và trục backtest (3 mục). Bấm vào khối, đường nối hoặc một mục trong cây để xem chi tiết; mỗi mục có link riêng. Hướng nâng cấp xem ở <a href="#lo-trinh">Lộ trình</a>.</p>' +
     '<div class="stats">' + ['ok','part','miss','info'].map(function(k){ return '<div class="stat ' + k + '"><b>' + c[k] + '</b><span>' + LV[k] + '</span></div>'; }).join("") + '</div>' +
     '<h3>Luồng giao dịch thật</h3>' + flow(["e-goc-inst1","e-inst1-de","e-de-inst2","e-inst2-oe","e-oe-san","e-oe-inst2","e-oe-discord"]) +
