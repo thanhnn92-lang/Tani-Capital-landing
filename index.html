@@ -292,7 +292,7 @@ svg.map[hidden]{display:none !important}
       </div>
 
       <p class="dg-note" data-note="live">Luồng giao dịch thật. Redis ở tâm: các module không gọi trực tiếp nhau. Bấm vào khối hoặc đường nối để xem chi tiết.</p>
-      <p class="dg-note abbr">DE = Data Engine · OE = Order Engine · DPS = Data Provider Simulator · <a href="#thuat-ngu">Xem thuật ngữ</a></p>
+      <p class="dg-note abbr">DE = Data Engine · OE = Order Engine · DPS = Data Provider Simulator · WE = Wisdom Engine · <a href="#thuat-ngu">Xem thuật ngữ</a></p>
       <p class="dg-note" data-note="bt" hidden>Trục riêng để kiểm chứng, không nằm trên luồng giao dịch; bắt đầu khi kho SQL đã có dữ liệu. Dùng db riêng của Redis; OE không tham gia. Nét đứt tím: kế hoạch, chưa có.</p>
 
       <!-- ===== Hệ thống giao dịch ===== -->
@@ -401,7 +401,7 @@ svg.map[hidden]{display:none !important}
         <g class="nd" data-id="we" tabindex="0" role="button" aria-label="WE">
           <rect class="box" x="740" y="40" width="230" height="92" rx="10"/>
           <text class="t" x="855" y="70" text-anchor="middle">WE</text>
-          <text class="s" x="855" y="90" text-anchor="middle">DE chế độ backtest (đổi tên)</text>
+          <text class="s" x="855" y="90" text-anchor="middle">Wisdom Engine · DE chế độ backtest</text>
           <text class="s" x="855" y="108" text-anchor="middle">vào lệnh · vẽ nến trên chart</text></g>
         <g class="nd plan" data-id="json" tabindex="0" role="button" aria-label="File JSON kết quả">
           <rect class="box" x="740" y="200" width="230" height="72" rx="10"/>
@@ -515,7 +515,7 @@ svg.map[hidden]{display:none !important}
         <g class="nd" data-id="we" tabindex="0" role="button" aria-label="WE">
           <rect class="box" x="60" y="300" width="280" height="78" rx="10"/>
           <text class="t" x="200" y="326" text-anchor="middle">WE</text>
-          <text class="s" x="200" y="346" text-anchor="middle">DE chế độ backtest (đổi tên)</text>
+          <text class="s" x="200" y="346" text-anchor="middle">Wisdom Engine · DE chế độ backtest</text>
           <text class="s" x="200" y="364" text-anchor="middle">vào lệnh · vẽ nến trên chart</text></g>
         <g class="nd plan" data-id="json" tabindex="0" role="button" aria-label="File JSON kết quả">
           <rect class="box" x="60" y="420" width="280" height="56" rx="10"/>
@@ -707,7 +707,7 @@ var MODULES = {
       "Tín hiệu backtest là tín hiệu quá khứ nên WE không phát qua Pub/Sub (quá tuổi 1 khung).",
       "Lớp chặn thứ hai ở OE: chỉ nhận tín hiệu có bản ghi trong đúng db giao dịch thật, nội dung khớp, và còn dưới 5 phút."
     ]},
-  we:{axis:"bt", name:"WE", sub:"DE chế độ backtest, sẽ đổi tên thành WE",
+  we:{axis:"bt", name:"WE", sub:"Wisdom Engine · DE chế độ backtest, sẽ đổi tên thành WE",
     role:"Đọc nến DPS phát lại, tính tín hiệu bằng đúng bộ code của DE, vào lệnh theo tín hiệu, vẽ lại nến trên chart, rồi xuất file JSON để đối chiếu với backtest cùng chiến lược trên cTrader.",
     io:[["Đầu vào","Nến ở db backtest"],
         ["Đầu ra · đã có","Chỉ báo và tín hiệu ở db backtest; chart vẽ nến + tín hiệu; nút bật / dừng DPS"],
@@ -903,7 +903,7 @@ var GLOSSARY = [
     ["DE", "Data Engine", "Bộ xử lý dữ liệu: đọc nến đã đóng, tính chỉ báo, quyết định tín hiệu mua / bán theo chiến lược cấu hình, rồi gửi tín hiệu lên trục Redis.", "de"],
     ["OE", "Order Engine", "Bộ thực thi lệnh: nhận tín hiệu, kiểm tra rủi ro, tính khối lượng, đặt lệnh lên sàn kèm cắt lỗ / chốt lời, và đối chiếu trạng thái với sàn.", "oe"],
     ["DPS", "Data Provider Simulator", "Bộ mô phỏng nguồn dữ liệu: phát lại nến lịch sử theo đồng hồ giả lập, đúng định dạng như dữ liệu thật, để kiểm chứng hệ thống trên quá khứ.", "dps"],
-    ["WE", "", "Tên mới dự kiến cho DE khi chạy ở chế độ backtest (trục kiểm chứng riêng).", "we"],
+    ["WE", "Wisdom Engine", "Tên mới dự kiến cho DE khi chạy ở chế độ backtest (trục kiểm chứng riêng): đọc nến phát lại, vào lệnh, vẽ chart và xuất file kết quả.", "we"],
     ["AOSEN", "", "Nguồn dữ liệu nến riêng của hệ thống: Redis gốc cho nến thời gian thực và API cho nến lịch sử.", "aosen"],
     ["Quản trị vốn", "Risk management", "Lớp kiểm soát vốn nằm trong OE: giới hạn lỗ mỗi ngày, rủi ro mỗi lệnh và các chốt chặn trước khi vào lệnh.", "risk"]
   ]},
