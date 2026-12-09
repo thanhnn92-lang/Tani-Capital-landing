@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiến trúc hệ thống ATS</title>
+<meta name="description" content="Kiến trúc hệ thống giao dịch tự động ATS v1.0: luồng giao dịch, trục backtest, đối chiếu năng lực và lộ trình nâng cấp.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface-2:#eef1f5; --text:#15181e; --muted:#5a6272;
+  --border:#dde2ea; --accent:#2f5bea; --accent-soft:#e6ecff;
+  --ok:#1d7f46; --ok-soft:#e1f3e8; --part:#a15f00; --part-soft:#fcefd8;
+  --miss:#c03636; --miss-soft:#fbe3e3; --info:#4553b0; --info-soft:#e7e9fa;
+  --bt:#7a4fd6; --bt-soft:#efe8fd;
+  --node:#ffffff; --node-2:#f3f5f9; --node-stroke:#c4cbd8; --edge:#8a93a6; --edge-label:#4b5262;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1115; --surface:#171a21; --surface-2:#1e222b; --text:#e7e9ee; --muted:#9aa2b2;
+    --border:#2a2f3a; --accent:#7c9bff; --accent-soft:#1f2a4d;
+    --ok:#4cc584; --ok-soft:#163324; --part:#f0b056; --part-soft:#3a2b12;
+    --miss:#f07a7a; --miss-soft:#3d1c1c; --info:#9aa6ff; --info-soft:#232846;
+    --bt:#b796ff; --bt-soft:#2a2045;
+    --node:#1b1f27; --node-2:#222733; --node-stroke:#3a4150; --edge:#6d7588; --edge-label:#aab1c0;
+    --shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1115; --surface:#171a21; --surface-2:#1e222b; --text:#e7e9ee; --muted:#9aa2b2;
+  --border:#2a2f3a; --accent:#7c9bff; --accent-soft:#1f2a4d;
+  --ok:#4cc584; --ok-soft:#163324; --part:#f0b056; --part-soft:#3a2b12;
+  --miss:#f07a7a; --miss-soft:#3d1c1c; --info:#9aa6ff; --info-soft:#232846;
+  --bt:#b796ff; --bt-soft:#2a2045;
+  --node:#1b1f27; --node-2:#222733; --node-stroke:#3a4150; --edge:#6d7588; --edge-label:#aab1c0;
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.6 "Be Vietnam Pro",system-ui,sans-serif}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+.top{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;padding:10px 20px;flex-wrap:wrap}
+.top h1{font-size:16px;margin:0;font-weight:700}
+.badge{font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 10px}
+.top .ver{font-size:12px;color:var(--muted)}
+.top .sp{flex:1}
+.btn{font:inherit;font-size:13px;border:1px solid var(--border);background:var(--surface);color:var(--text);
+  border-radius:8px;padding:5px 12px;cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px;padding:20px;max-width:1440px;margin:0 auto}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
+
+/* Cây */
+.side{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 84px);display:flex;flex-direction:column;overflow:hidden}
+.side-head{padding:14px 14px 10px;border-bottom:1px solid var(--border)}
+.qnav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.qnav a{font-size:13px;font-weight:600;border:1px solid var(--border);border-radius:8px;padding:3px 10px;color:var(--text)}
+.qnav a:hover{border-color:var(--accent);text-decoration:none}
+.qnav a.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.search{width:100%;font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;
+  background:var(--bg);color:var(--text)}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.fchip{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--surface);color:var(--muted);
+  border-radius:999px;padding:2px 10px;cursor:pointer}
+.fchip[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.tree{overflow:auto;padding:4px 6px 14px}
+.tree ul{list-style:none;margin:0;padding:0}
+.tsec{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);
+  padding:14px 10px 4px;display:flex;align-items:center;gap:8px}
+.tsec.bt{color:var(--bt)}
+.tsec .ln{flex:1;height:1px;background:var(--border)}
+.tmod{margin:2px 0}
+.tmod-row{display:flex;align-items:center;gap:4px}
+.tog{width:22px;height:22px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:4px;font-size:11px;flex:none}
+.tog:hover{background:var(--surface-2)}
+.tlink{flex:1;display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;color:var(--text);font-weight:600;font-size:14px}
+.tlink:hover{background:var(--surface-2);text-decoration:none}
+.tlink.active{background:var(--accent-soft);color:var(--accent)}
+.cnt{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted);white-space:nowrap}
+.tchild{padding-left:26px}
+.tchild a{display:flex;align-items:flex-start;gap:8px;padding:3px 8px;border-radius:6px;color:var(--text);font-size:13px}
+.tchild a:hover{background:var(--surface-2);text-decoration:none}
+.tchild a.active{background:var(--accent-soft);color:var(--accent)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px}
+.dot.ok{background:var(--ok)} .dot.part{background:var(--part)} .dot.miss{background:var(--miss)} .dot.info{background:var(--info)}
+.collapsed > .tchild{display:none}
+.empty{color:var(--muted);font-size:13px;padding:8px 12px}
+
+/* Sơ đồ */
+.main{display:flex;flex-direction:column;gap:20px;min-width:0}
+.dg{padding:12px 14px 6px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin:0 4px 8px;flex-wrap:wrap}
+.tab{font:inherit;font-size:14px;font-weight:600;background:none;border:0;border-bottom:2px solid transparent;
+  color:var(--muted);padding:6px 12px 8px;cursor:pointer;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab.bt[aria-selected="true"]{color:var(--bt);border-bottom-color:var(--bt)}
+.dg-note{font-size:12.5px;color:var(--muted);padding:0 6px 6px;margin:0}
+svg.map{width:100%;height:auto;display:block}
+svg.map[hidden]{display:none}
+.nd rect.box{fill:var(--node);stroke:var(--node-stroke);stroke-width:1.2}
+.nd .t{font:600 15px "Be Vietnam Pro",sans-serif;fill:var(--text)}
+.nd .s{font:400 11.5px "Be Vietnam Pro",sans-serif;fill:var(--muted)}
+.nd{cursor:pointer}
+.nd:hover rect.box,.nd:focus rect.box{stroke:var(--accent)}
+.nd.active rect.box{stroke:var(--accent);stroke-width:2.4}
+.nd.hub > rect.box{fill:var(--node-2)}
+.nd.ops rect.box{stroke-dasharray:5 4}
+.nd:focus{outline:none}
+.tier rect{fill:var(--node);stroke:var(--node-stroke)}
+.tier .t{font:600 13px "Be Vietnam Pro",sans-serif;fill:var(--text)}
+.tier .s{font:400 11px "Be Vietnam Pro",sans-serif;fill:var(--muted)}
+.inner rect.box{fill:var(--node-2)}
+.inner .t{font:600 12.5px "Be Vietnam Pro",sans-serif}
+.bt-map .nd rect.box{stroke:var(--bt)}
+.bt-map .nd.active rect.box{stroke:var(--bt)}
+.bt-map .nd.plan rect.box{stroke-dasharray:6 4}
+.ed path.ln{fill:none;stroke:var(--edge);stroke-width:1.6}
+.ed path.hit{fill:none;stroke:transparent;stroke-width:16;cursor:pointer}
+.ed text{font:500 11px "Be Vietnam Pro",sans-serif;fill:var(--edge-label);pointer-events:none}
+.ed.ctl path.ln{stroke-dasharray:6 4}
+.ed.plan path.ln{stroke:var(--bt);stroke-dasharray:6 4}
+.ed.plan text{fill:var(--bt)}
+.ed:hover path.ln{stroke:var(--accent)}
+.ed.active path.ln{stroke:var(--accent);stroke-width:2.6}
+.ed.active text{fill:var(--accent)}
+#ar path{fill:var(--edge)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);padding:6px 6px 10px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+
+/* Chi tiết */
+.det{padding:22px 26px;scroll-margin-top:70px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.det h2{margin:0 0 4px;font-size:22px;line-height:1.3}
+.det .sub{color:var(--muted);margin:0 0 14px}
+.det h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:22px 0 8px}
+.det p{margin:0 0 10px}
+.det ul.pts,.det ol.pts{margin:0;padding-left:20px}
+.det .pts li{margin:4px 0}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)} .chip.part{background:var(--part-soft);color:var(--part)}
+.chip.miss{background:var(--miss-soft);color:var(--miss)} .chip.info{background:var(--info-soft);color:var(--info)}
+.chip.live{background:var(--accent-soft);color:var(--accent)} .chip.bt,.chip.plan{background:var(--bt-soft);color:var(--bt)}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:8px 16px;margin:6px 0 0}
+.kv dt{color:var(--muted);font-size:13.5px}
+.kv dd{margin:0}
+table.rows{width:100%;border-collapse:collapse;font-size:14px}
+table.rows th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border)}
+table.rows td{padding:8px;border-bottom:1px solid var(--border);vertical-align:top}
+table.rows tr:last-child td{border-bottom:0}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12.5px;border:1px solid var(--border);border-radius:6px;padding:1px 8px;color:var(--text)}
+.tag:hover{border-color:var(--accent);text-decoration:none}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+.stat{border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:22px;line-height:1.2}
+.stat span{font-size:12px;color:var(--muted)}
+.stat.ok b{color:var(--ok)} .stat.part b{color:var(--part)} .stat.miss b{color:var(--miss)} .stat.info b{color:var(--info)}
+.linkbar{display:flex;gap:8px;align-items:center;margin-top:18px;font-size:12px;color:var(--muted)}
+
+/* Lộ trình */
+.phases{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.phase{border:1px solid var(--border);border-radius:12px;padding:14px 16px;border-left:4px solid var(--node-stroke)}
+.phase.now{border-left-color:var(--ok)}
+.phase.next{border-left-color:var(--accent)}
+.phase.eval{border-left-color:var(--part)}
+.phase.later{border-left-color:var(--bt)}
+.phase-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.phase-h b{font-size:17px}
+.phase-h .d{font-size:12.5px;color:var(--muted)}
+.phase p{color:var(--muted);font-size:14px;margin:0 0 6px}
+table.ver{width:100%;border-collapse:collapse;font-size:14px}
+table.ver th{text-align:left;font-size:12px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--border)}
+table.ver td{padding:8px;border-bottom:1px solid var(--border);vertical-align:top}
+
+.foot{max-width:1440px;margin:0 auto;padding:4px 20px 28px;font-size:12px;color:var(--muted)}
+
+/* Điện thoại: sơ đồ dọc, ngăn kéo danh mục, thanh điều hướng đáy */
+svg.map.mob{display:none}
+svg.map[hidden]{display:none !important}
+.brk path{fill:none;stroke:var(--node-stroke);stroke-width:1.4}
+.brk text{font:700 10.5px "Be Vietnam Pro",sans-serif;fill:var(--muted);letter-spacing:.08em}
+.drawer-x{display:none}
+.mnav{display:none}
+
+@media (max-width:980px){
+  .layout{grid-template-columns:1fr;padding:16px}
+  .side{position:static;max-height:none}
+  .tree{max-height:380px}
+}
+@media (max-width:640px){
+  body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  .top{padding:10px 14px;gap:8px}
+  .top h1{font-size:15px}
+  .top .ver{display:none}
+  .layout{display:block;padding:12px}
+  .main{gap:12px}
+  .dg{padding:8px 8px 4px}
+  .tabs{margin:0 0 8px}
+  .tabs .tab{flex:1;padding:8px 6px 10px}
+  svg.map.desk{display:none}
+  svg.map.mob{display:block;max-width:440px;margin:0 auto}
+  .legend{gap:6px 12px;padding:6px 4px 8px}
+  .det{padding:18px 16px}
+  .det h2{font-size:20px}
+  .kv{grid-template-columns:1fr;gap:2px 0}
+  .kv dd{margin-bottom:8px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  table.rows thead{display:none}
+  table.rows tr{display:block;padding:10px 0;border-bottom:1px solid var(--border)}
+  table.rows tr:last-child{border-bottom:0}
+  table.rows td{display:block;border:0;padding:2px 0}
+  table.rows td:first-child a{font-weight:600}
+  .phase{padding:12px 14px}
+  .foot{padding:4px 16px 20px}
+
+  /* Danh mục thành ngăn kéo toàn màn hình */
+  .side{position:fixed;inset:0;z-index:40;max-height:none;border-radius:0;border:0;
+    transform:translateX(-100%);visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s}
+  body.drawer-open .side{transform:none;visibility:visible;transition:transform .2s ease}
+  body.drawer-open{overflow:hidden}
+  .side-head{display:flex;flex-direction:column}
+  .drawer-x{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-weight:700}
+  .drawer-x button{font:inherit;font-size:20px;line-height:1;width:36px;height:36px;border:1px solid var(--border);
+    border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer}
+  .qnav{display:none}
+  .search{font-size:16px}
+  .tree{max-height:none;flex:1}
+  .tlink{padding:9px 8px;font-size:15px}
+  .tchild a{padding:8px;font-size:14px}
+
+  /* Thanh điều hướng đáy */
+  .mnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;
+    background:var(--surface);border-top:1px solid var(--border);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .mnav button{font:inherit;font-size:11.5px;font-weight:600;background:none;border:0;color:var(--muted);
+    padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;border-radius:8px}
+  .mnav button.on{color:var(--accent)}
+  .mnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+}
+@media print{
+  .top .btn,.side,.linkbar,.tabs{display:none}
+  .layout{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Kiến trúc hệ thống ATS</h1>
+  <span class="badge" id="verBadge">v1.0</span>
+  <span class="ver" id="verDate"></span>
+  <span class="sp"></span>
+  <button class="btn" id="themeBtn" type="button">Sáng / Tối</button>
+</header>
+
+<div class="layout">
+  <aside class="card side" aria-label="Cây module">
+    <div class="side-head">
+      <div class="drawer-x"><span>Danh mục</span><button type="button" id="drawerX" aria-label="Đóng danh mục">×</button></div>
+      <nav class="qnav" aria-label="Mục chính">
+        <a href="#" data-k="">Tổng quan</a>
+        <a href="#lo-trinh" data-k="lo-trinh">Lộ trình</a>
+        <a href="#phien-ban" data-k="phien-ban">Phiên bản</a>
+      </nav>
+      <input class="search" id="q" type="search" placeholder="Tìm: SL/TP, khoá, Redis, DPS…" aria-label="Tìm trong cây">
+      <div class="filters" role="group" aria-label="Lọc theo mức">
+        <button class="fchip" type="button" data-f="all" aria-pressed="true">Tất cả</button>
+        <button class="fchip" type="button" data-f="ok" aria-pressed="false">Có</button>
+        <button class="fchip" type="button" data-f="part" aria-pressed="false">Một phần</button>
+        <button class="fchip" type="button" data-f="miss" aria-pressed="false">Thiếu / Chưa có</button>
+        <button class="fchip" type="button" data-f="info" aria-pressed="false">Ghi chú</button>
+      </div>
+    </div>
+    <nav class="tree" id="tree"></nav>
+  </aside>
+
+  <main class="main">
+    <section class="card dg" aria-label="Sơ đồ">
+      <div class="tabs" role="tablist">
+        <button class="tab" type="button" role="tab" data-view="live" aria-selected="true">Hệ thống giao dịch</button>
+        <button class="tab bt" type="button" role="tab" data-view="bt" aria-selected="false">Trục backtest (riêng)</button>
+      </div>
+
+      <p class="dg-note" data-note="live">Luồng giao dịch thật. Redis ở tâm: các module không gọi trực tiếp nhau. Bấm vào khối hoặc đường nối để xem chi tiết.</p>
+      <p class="dg-note" data-note="bt" hidden>Trục riêng để kiểm chứng, không nằm trên luồng giao dịch; bắt đầu khi kho SQL đã có dữ liệu. Dùng db riêng của Redis; OE không tham gia. Nét đứt tím: kế hoạch, chưa có.</p>
+
+      <!-- ===== Hệ thống giao dịch ===== -->
+      <svg class="map desk" data-view="live" viewBox="0 0 1000 570" role="img" aria-label="Sơ đồ hệ thống giao dịch: Redis gốc AOSEN, trục Redis, DE, OE, sàn">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z"/>
+          </marker>
+        </defs>
+
+        <g class="ed" data-id="e-goc-inst1"><path class="ln" d="M510,86 L510,186" marker-end="url(#ar)"/><path class="hit" d="M510,86 L510,186"/>
+          <text x="518" y="140">sao chép tự động</text></g>
+        <g class="ed" data-id="e-inst1-de"><path class="ln" d="M336,220 L222,228" marker-end="url(#ar)"/><path class="hit" d="M336,220 L222,228"/>
+          <text x="232" y="214">nến đã đóng</text></g>
+        <g class="ed" data-id="e-de-inst2"><path class="ln" d="M222,276 L336,306" marker-end="url(#ar)"/><path class="hit" d="M222,276 L336,306"/>
+          <text x="236" y="310">tín hiệu</text></g>
+        <g class="ed" data-id="e-inst2-oe"><path class="ln" d="M450,372 L450,438" marker-end="url(#ar)"/><path class="hit" d="M450,372 L450,438"/>
+          <text x="396" y="410">tín hiệu</text></g>
+        <g class="ed" data-id="e-oe-inst2"><path class="ln" d="M570,438 L570,372" marker-end="url(#ar)"/><path class="hit" d="M570,438 L570,372"/>
+          <text x="578" y="410">lệnh · vị thế · rủi ro</text></g>
+        <g class="ed" data-id="e-oe-san"><path class="ln" d="M682,470 L778,470" marker-start="url(#ar)" marker-end="url(#ar)"/><path class="hit" d="M682,470 L778,470"/>
+          <text x="690" y="460">lệnh · đối chiếu</text></g>
+        <g class="ed" data-id="e-oe-discord"><path class="ln" d="M682,530 L778,536" marker-end="url(#ar)"/><path class="hit" d="M682,530 L778,536"/>
+          <text x="700" y="554">báo lệnh</text></g>
+
+        <g class="nd" data-id="aosen" tabindex="0" role="button" aria-label="Redis gốc AOSEN">
+          <rect class="box" x="360" y="20" width="300" height="66" rx="10"/>
+          <text class="t" x="510" y="48" text-anchor="middle">Redis gốc AOSEN</text>
+          <text class="s" x="510" y="68" text-anchor="middle">nguồn nến thời gian thực</text></g>
+
+        <g class="nd hub" data-id="redis" tabindex="0" role="button" aria-label="Trục Redis">
+          <rect class="box" x="320" y="150" width="380" height="222" rx="12"/>
+          <text class="t" x="510" y="176" text-anchor="middle">TRỤC REDIS</text>
+          <g class="tier"><rect x="338" y="188" width="344" height="64" rx="8"/>
+            <text class="t" x="510" y="213" text-anchor="middle">Instance 1 · tầng nguồn</text>
+            <text class="s" x="510" y="234" text-anchor="middle">bản sao chỉ đọc · nến thật</text></g>
+          <g class="tier"><rect x="338" y="266" width="344" height="92" rx="8"/>
+            <text class="t" x="510" y="292" text-anchor="middle">Instance 2 · tầng xử lý</text>
+            <text class="s" x="510" y="314" text-anchor="middle">tín hiệu · trạng thái lệnh · khoá</text>
+            <text class="s" x="510" y="334" text-anchor="middle">RAM + ghi xuống đĩa</text></g></g>
+
+        <g class="nd" data-id="de" tabindex="0" role="button" aria-label="DE">
+          <rect class="box" x="30" y="190" width="190" height="120" rx="10"/>
+          <text class="t" x="125" y="238" text-anchor="middle">DE</text>
+          <text class="s" x="125" y="260" text-anchor="middle">Phân tích &amp;</text>
+          <text class="s" x="125" y="276" text-anchor="middle">phát tín hiệu</text></g>
+
+        <g class="nd" data-id="oe" tabindex="0" role="button" aria-label="OE">
+          <rect class="box" x="340" y="440" width="340" height="120" rx="12"/>
+          <text class="t" x="510" y="466" text-anchor="middle">OE</text>
+          <text class="s" x="510" y="484" text-anchor="middle">Thực thi lệnh</text></g>
+        <g class="nd inner" data-id="risk" tabindex="0" role="button" aria-label="Quản trị vốn">
+          <rect class="box" x="360" y="498" width="300" height="46" rx="8"/>
+          <text class="t" x="510" y="526" text-anchor="middle">Quản trị vốn (thuộc OE)</text></g>
+
+        <g class="nd" data-id="san" tabindex="0" role="button" aria-label="Sàn giao dịch">
+          <rect class="box" x="780" y="440" width="190" height="60" rx="10"/>
+          <text class="t" x="875" y="466" text-anchor="middle">Sàn giao dịch</text>
+          <text class="s" x="875" y="486" text-anchor="middle">cTrader · nguồn chuẩn</text></g>
+        <g class="nd" data-id="discord" tabindex="0" role="button" aria-label="Discord">
+          <rect class="box" x="780" y="514" width="190" height="46" rx="10"/>
+          <text class="t" x="875" y="542" text-anchor="middle">Discord</text></g>
+
+        <g class="nd ops" data-id="ops" tabindex="0" role="button" aria-label="Vận hành và giám sát">
+          <rect class="box" x="780" y="190" width="190" height="120" rx="12"/>
+          <text class="t" x="875" y="240" text-anchor="middle">Vận hành &amp;</text>
+          <text class="t" x="875" y="260" text-anchor="middle">giám sát</text>
+          <text class="s" x="875" y="284" text-anchor="middle">áp dụng toàn hệ thống</text></g>
+      </svg>
+
+      <!-- ===== Trục backtest ===== -->
+      <svg class="map bt-map desk" data-view="bt" viewBox="0 0 1000 300" role="img" aria-label="Trục backtest: kho SQL, DPS, Redis db backtest, WE, file JSON, backtest trên cTrader" hidden>
+        <defs>
+          <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" style="fill:var(--edge)"/>
+          </marker>
+          <marker id="arp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" style="fill:var(--bt)"/>
+          </marker>
+        </defs>
+        <g class="ed" data-id="e-sql-dps"><path class="ln" d="M190,76 L248,76" marker-end="url(#arb)"/><path class="hit" d="M190,76 L248,76"/></g>
+        <g class="ed" data-id="e-dps-redisbt"><path class="ln" d="M420,76 L478,76" marker-end="url(#arb)"/><path class="hit" d="M420,76 L478,76"/></g>
+        <g class="ed" data-id="e-redisbt-we"><path class="ln" d="M680,62 L738,62" marker-end="url(#arb)"/><path class="hit" d="M680,62 L738,62"/>
+          <text x="709" y="54" text-anchor="middle">nến</text></g>
+        <g class="ed" data-id="e-we-redisbt"><path class="ln" d="M738,94 L680,94" marker-end="url(#arb)"/><path class="hit" d="M738,94 L680,94"/>
+          <text x="709" y="110" text-anchor="middle">tín hiệu</text></g>
+        <g class="ed ctl" data-id="e-we-dps"><path class="ln" d="M770,132 L770,162 L335,162 L335,114" marker-end="url(#arb)"/><path class="hit" d="M770,132 L770,162 L335,162 L335,114"/>
+          <text x="552" y="156" text-anchor="middle">nút DPS trên chart</text></g>
+        <g class="ed plan" data-id="e-we-json"><path class="ln" d="M880,132 L880,198" marker-end="url(#arp)"/><path class="hit" d="M880,132 L880,198"/>
+          <text x="888" y="170">xuất file</text></g>
+        <g class="ed plan" data-id="e-json-ctbt"><path class="ln" d="M738,236 L682,236" marker-start="url(#arp)" marker-end="url(#arp)"/><path class="hit" d="M738,236 L682,236"/>
+          <text x="710" y="226" text-anchor="middle">so khớp</text></g>
+
+        <g class="nd" data-id="sql" tabindex="0" role="button" aria-label="Kho lịch sử SQL">
+          <rect class="box" x="20" y="40" width="170" height="72" rx="10"/>
+          <text class="t" x="105" y="72" text-anchor="middle">Kho SQL</text>
+          <text class="s" x="105" y="92" text-anchor="middle">~172 triệu nến, có sẵn</text></g>
+        <g class="nd" data-id="dps" tabindex="0" role="button" aria-label="DPS">
+          <rect class="box" x="250" y="40" width="170" height="72" rx="10"/>
+          <text class="t" x="335" y="72" text-anchor="middle">DPS</text>
+          <text class="s" x="335" y="92" text-anchor="middle">phát lại nến</text></g>
+        <g class="nd" data-id="redisbt" tabindex="0" role="button" aria-label="Redis db backtest">
+          <rect class="box" x="480" y="40" width="200" height="72" rx="10"/>
+          <text class="t" x="580" y="72" text-anchor="middle">Redis · db backtest</text>
+          <text class="s" x="580" y="92" text-anchor="middle">Instance 2, db riêng</text></g>
+        <g class="nd" data-id="we" tabindex="0" role="button" aria-label="WE">
+          <rect class="box" x="740" y="40" width="230" height="92" rx="10"/>
+          <text class="t" x="855" y="70" text-anchor="middle">WE</text>
+          <text class="s" x="855" y="90" text-anchor="middle">DE chế độ backtest (đổi tên)</text>
+          <text class="s" x="855" y="108" text-anchor="middle">vào lệnh · vẽ nến trên chart</text></g>
+        <g class="nd plan" data-id="json" tabindex="0" role="button" aria-label="File JSON kết quả">
+          <rect class="box" x="740" y="200" width="230" height="72" rx="10"/>
+          <text class="t" x="855" y="230" text-anchor="middle">File JSON kết quả</text>
+          <text class="s" x="855" y="250" text-anchor="middle">kế hoạch</text></g>
+        <g class="nd plan" data-id="ctbt" tabindex="0" role="button" aria-label="Backtest trên cTrader">
+          <rect class="box" x="440" y="200" width="240" height="72" rx="10"/>
+          <text class="t" x="560" y="230" text-anchor="middle">Backtest trên cTrader</text>
+          <text class="s" x="560" y="250" text-anchor="middle">cùng chiến lược · kiểm đồng nhất</text></g>
+      </svg>
+
+      <!-- ===== Điện thoại: hệ thống giao dịch (sơ đồ dọc) ===== -->
+      <svg class="map mob" data-view="live" viewBox="0 0 400 716" role="img" aria-label="Sơ đồ dọc hệ thống giao dịch">
+        <defs>
+          <marker id="arm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" style="fill:var(--edge)"/>
+          </marker>
+        </defs>
+        <g class="brk"><path d="M52,112 L40,112 L40,372 L52,372"/>
+          <text x="30" y="242" text-anchor="middle" transform="rotate(-90 30 242)">TRỤC REDIS</text></g>
+
+        <g class="ed" data-id="e-goc-inst1"><path class="ln" d="M200,66 L200,104" marker-end="url(#arm)"/><path class="hit" d="M200,66 L200,104"/>
+          <text x="208" y="90">sao chép tự động</text></g>
+        <g class="ed" data-id="e-inst1-de"><path class="ln" d="M200,166 L200,204" marker-end="url(#arm)"/><path class="hit" d="M200,166 L200,204"/>
+          <text x="208" y="190">nến đã đóng</text></g>
+        <g class="ed" data-id="e-de-inst2"><path class="ln" d="M200,266 L200,304" marker-end="url(#arm)"/><path class="hit" d="M200,266 L200,304"/>
+          <text x="208" y="290">tín hiệu</text></g>
+        <g class="ed" data-id="e-inst2-oe"><path class="ln" d="M160,378 L160,418" marker-end="url(#arm)"/><path class="hit" d="M160,378 L160,418"/>
+          <text x="152" y="402" text-anchor="end">tín hiệu</text></g>
+        <g class="ed" data-id="e-oe-inst2"><path class="ln" d="M240,418 L240,378" marker-end="url(#arm)"/><path class="hit" d="M240,418 L240,378"/>
+          <text x="248" y="402">lệnh · vị thế</text></g>
+        <g class="ed" data-id="e-oe-san"><path class="ln" d="M127,526 L127,564" marker-start="url(#arm)" marker-end="url(#arm)"/><path class="hit" d="M127,526 L127,564"/>
+          <text x="119" y="549" text-anchor="end">lệnh · đối chiếu</text></g>
+        <g class="ed" data-id="e-oe-discord"><path class="ln" d="M273,526 L273,564" marker-end="url(#arm)"/><path class="hit" d="M273,526 L273,564"/>
+          <text x="281" y="549">báo lệnh</text></g>
+
+        <g class="nd" data-id="aosen" tabindex="0" role="button" aria-label="Redis gốc AOSEN">
+          <rect class="box" x="60" y="10" width="280" height="56" rx="10"/>
+          <text class="t" x="200" y="35" text-anchor="middle">Redis gốc AOSEN</text>
+          <text class="s" x="200" y="54" text-anchor="middle">nguồn nến thời gian thực</text></g>
+        <g class="nd hub" data-id="redis" tabindex="0" role="button" aria-label="Trục Redis, Instance 1">
+          <rect class="box" x="60" y="106" width="280" height="60" rx="10"/>
+          <text class="t" x="200" y="132" text-anchor="middle">Instance 1 · tầng nguồn</text>
+          <text class="s" x="200" y="151" text-anchor="middle">bản sao chỉ đọc · nến thật</text></g>
+        <g class="nd" data-id="de" tabindex="0" role="button" aria-label="DE">
+          <rect class="box" x="60" y="206" width="280" height="60" rx="10"/>
+          <text class="t" x="200" y="232" text-anchor="middle">DE</text>
+          <text class="s" x="200" y="251" text-anchor="middle">phân tích &amp; phát tín hiệu</text></g>
+        <g class="nd hub" data-id="redis" tabindex="0" role="button" aria-label="Trục Redis, Instance 2">
+          <rect class="box" x="60" y="306" width="280" height="72" rx="10"/>
+          <text class="t" x="200" y="332" text-anchor="middle">Instance 2 · tầng xử lý</text>
+          <text class="s" x="200" y="351" text-anchor="middle">tín hiệu · trạng thái lệnh · khoá</text>
+          <text class="s" x="200" y="367" text-anchor="middle">RAM + ghi xuống đĩa</text></g>
+        <g class="nd" data-id="oe" tabindex="0" role="button" aria-label="OE">
+          <rect class="box" x="60" y="420" width="280" height="106" rx="12"/>
+          <text class="t" x="200" y="444" text-anchor="middle">OE</text>
+          <text class="s" x="200" y="462" text-anchor="middle">thực thi lệnh</text></g>
+        <g class="nd inner" data-id="risk" tabindex="0" role="button" aria-label="Quản trị vốn">
+          <rect class="box" x="80" y="474" width="240" height="40" rx="8"/>
+          <text class="t" x="200" y="499" text-anchor="middle">Quản trị vốn (thuộc OE)</text></g>
+        <g class="nd" data-id="san" tabindex="0" role="button" aria-label="Sàn giao dịch">
+          <rect class="box" x="60" y="566" width="134" height="58" rx="10"/>
+          <text class="t" x="127" y="591" text-anchor="middle">Sàn giao dịch</text>
+          <text class="s" x="127" y="610" text-anchor="middle">cTrader · nguồn chuẩn</text></g>
+        <g class="nd" data-id="discord" tabindex="0" role="button" aria-label="Discord">
+          <rect class="box" x="206" y="566" width="134" height="58" rx="10"/>
+          <text class="t" x="273" y="600" text-anchor="middle">Discord</text></g>
+        <g class="nd ops" data-id="ops" tabindex="0" role="button" aria-label="Vận hành và giám sát">
+          <rect class="box" x="60" y="648" width="280" height="58" rx="10"/>
+          <text class="t" x="200" y="673" text-anchor="middle">Vận hành &amp; giám sát</text>
+          <text class="s" x="200" y="692" text-anchor="middle">áp dụng toàn hệ thống</text></g>
+      </svg>
+
+      <!-- ===== Điện thoại: trục backtest (sơ đồ dọc) ===== -->
+      <svg class="map bt-map mob" data-view="bt" viewBox="0 0 400 590" role="img" aria-label="Sơ đồ dọc trục backtest" hidden>
+        <defs>
+          <marker id="armb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" style="fill:var(--edge)"/>
+          </marker>
+          <marker id="armp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" style="fill:var(--bt)"/>
+          </marker>
+        </defs>
+        <g class="ed" data-id="e-sql-dps"><path class="ln" d="M200,66 L200,104" marker-end="url(#armb)"/><path class="hit" d="M200,66 L200,104"/>
+          <text x="208" y="90">đọc nến lịch sử</text></g>
+        <g class="ed" data-id="e-dps-redisbt"><path class="ln" d="M200,162 L200,200" marker-end="url(#armb)"/><path class="hit" d="M200,162 L200,200"/>
+          <text x="208" y="186">nến phát lại</text></g>
+        <g class="ed" data-id="e-redisbt-we"><path class="ln" d="M170,258 L170,298" marker-end="url(#armb)"/><path class="hit" d="M170,258 L170,298"/>
+          <text x="162" y="282" text-anchor="end">nến</text></g>
+        <g class="ed" data-id="e-we-redisbt"><path class="ln" d="M230,298 L230,258" marker-end="url(#armb)"/><path class="hit" d="M230,298 L230,258"/>
+          <text x="238" y="282">tín hiệu</text></g>
+        <g class="ed ctl" data-id="e-we-dps"><path class="ln" d="M340,339 L372,339 L372,134 L344,134" marker-end="url(#armb)"/><path class="hit" d="M340,339 L372,339 L372,134 L344,134"/>
+          <text x="386" y="236" text-anchor="middle" transform="rotate(90 386 236)">nút DPS trên chart</text></g>
+        <g class="ed plan" data-id="e-we-json"><path class="ln" d="M200,378 L200,418" marker-end="url(#armp)"/><path class="hit" d="M200,378 L200,418"/>
+          <text x="208" y="402">xuất file</text></g>
+        <g class="ed plan" data-id="e-json-ctbt"><path class="ln" d="M200,476 L200,514" marker-start="url(#armp)" marker-end="url(#armp)"/><path class="hit" d="M200,476 L200,514"/>
+          <text x="208" y="499">so khớp</text></g>
+
+        <g class="nd" data-id="sql" tabindex="0" role="button" aria-label="Kho lịch sử SQL">
+          <rect class="box" x="60" y="10" width="280" height="56" rx="10"/>
+          <text class="t" x="200" y="35" text-anchor="middle">Kho SQL</text>
+          <text class="s" x="200" y="54" text-anchor="middle">~172 triệu nến, có sẵn</text></g>
+        <g class="nd" data-id="dps" tabindex="0" role="button" aria-label="DPS">
+          <rect class="box" x="60" y="106" width="280" height="56" rx="10"/>
+          <text class="t" x="200" y="131" text-anchor="middle">DPS</text>
+          <text class="s" x="200" y="150" text-anchor="middle">phát lại nến</text></g>
+        <g class="nd" data-id="redisbt" tabindex="0" role="button" aria-label="Redis db backtest">
+          <rect class="box" x="60" y="202" width="280" height="56" rx="10"/>
+          <text class="t" x="200" y="227" text-anchor="middle">Redis · db backtest</text>
+          <text class="s" x="200" y="246" text-anchor="middle">Instance 2, db riêng</text></g>
+        <g class="nd" data-id="we" tabindex="0" role="button" aria-label="WE">
+          <rect class="box" x="60" y="300" width="280" height="78" rx="10"/>
+          <text class="t" x="200" y="326" text-anchor="middle">WE</text>
+          <text class="s" x="200" y="346" text-anchor="middle">DE chế độ backtest (đổi tên)</text>
+          <text class="s" x="200" y="364" text-anchor="middle">vào lệnh · vẽ nến trên chart</text></g>
+        <g class="nd plan" data-id="json" tabindex="0" role="button" aria-label="File JSON kết quả">
+          <rect class="box" x="60" y="420" width="280" height="56" rx="10"/>
+          <text class="t" x="200" y="445" text-anchor="middle">File JSON kết quả</text>
+          <text class="s" x="200" y="464" text-anchor="middle">kế hoạch</text></g>
+        <g class="nd plan" data-id="ctbt" tabindex="0" role="button" aria-label="Backtest trên cTrader">
+          <rect class="box" x="60" y="516" width="280" height="62" rx="10"/>
+          <text class="t" x="200" y="542" text-anchor="middle">Backtest trên cTrader</text>
+          <text class="s" x="200" y="562" text-anchor="middle">cùng chiến lược · kiểm đồng nhất</text></g>
+      </svg>
+
+      <div class="legend">
+        <span><i style="background:var(--ok)"></i>Có</span>
+        <span><i style="background:var(--part)"></i>Một phần</span>
+        <span><i style="background:var(--miss)"></i>Thiếu / Chưa có</span>
+        <span><i style="background:var(--info)"></i>Ghi chú (không cần, cần viết…)</span>
+      </div>
+    </section>
+
+    <section class="card det" id="detail" aria-live="polite"></section>
+  </main>
+</div>
+
+<footer class="foot" id="foot"></footer>
+
+<nav class="mnav" aria-label="Điều hướng nhanh">
+  <button type="button" data-act="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Tổng quan</button>
+  <button type="button" data-act="map"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>Sơ đồ</button>
+  <button type="button" data-act="tree"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Danh mục</button>
+  <button type="button" data-act="road"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h6a4 4 0 0 1 0 8h-4a4 4 0 0 0 0 8h6"/></svg>Lộ trình</button>
+</nav>
+
+<script>
+(function(){
+"use strict";
+
+/* =====================================================================
+   PHIÊN BẢN — khi nâng cấp: thêm 1 dòng vào đầu VERSIONS, đổi CURRENT,
+   chuyển các mục trong ROADMAP sang giai đoạn tương ứng.
+   ===================================================================== */
+var CURRENT = {ver:"v1.0", date:"09/12/2026"};
+var VERSIONS = [
+  {ver:"v1.0", date:"09/12/2026", note:"Bản đầu tiên: sơ đồ hệ thống giao dịch và trục backtest riêng; 28 mục đối chiếu năng lực theo module; lộ trình nâng cấp theo giai đoạn."}
+];
+
+/* ---------- Lộ trình theo giai đoạn ---------- */
+var ROADMAP = [
+  {key:"now", ver:"v1.0", title:"Hiện tại", date:"09/12/2026", chip:"Đang vận hành", cls:"ok",
+   intro:"Hệ thống đang chạy trên tài khoản demo cTrader với XAUUSD, khung M5 và M45.",
+   items:[
+     "Luồng giao dịch: Redis gốc AOSEN → Instance 1 (chỉ đọc) → DE → Instance 2 → OE → cTrader, báo lệnh lên Discord.",
+     "Quản trị vốn theo ngày: vốn căn cứ đầu ngày, ngân sách theo trường hợp xấu nhất, khoá cứng khi chạm ngưỡng lỗ ngày.",
+     "An toàn thực thi: chống trùng 2 lớp, lệnh chưa rõ kết quả không gửi lại, đối chiếu với sàn liên tục, SL/TP gắn trên server sàn.",
+     "Trục backtest: kho SQL → DPS → Redis (db riêng) → DE chế độ backtest, có chart và nút điều khiển DPS."
+   ]},
+  {key:"next", ver:"v1.1", title:"Giai đoạn tiếp theo", date:"Đã chốt hạng mục", chip:"Kế hoạch", cls:"live",
+   intro:"Các hạng mục đã được chốt cho bản nâng cấp kế tiếp.",
+   items:[
+     "DE: khi đổi hệ số cắt lỗ / chốt lời, không điều chỉnh tín hiệu cũ đã lưu; hệ số mới áp dụng từ tín hiệu tiếp theo (phục vụ kiểm tra, nâng cấp).",
+     "Kết nối MT5 qua API: chốt mã định danh lệnh dùng để cập nhật và đối chiếu, sau đó dựng lại cấu trúc Redis cho tương ứng.",
+     "Dừng khẩn cấp: thêm tuỳ chọn đóng hết vị thế và bật được từ xa.",
+     "Nhịp sống (heartbeat): mỗi module phát tín hiệu còn hoạt động; module im quá hạn thì báo.",
+     "Ngân sách ngày: tính cả lệnh chưa rõ kết quả và lệnh chờ."
+   ]},
+  {key:"eval", ver:"Đang đánh giá", title:"Cần kiểm tra / chốt", date:"", chip:"Đánh giá", cls:"part",
+   intro:"Các điểm đang được kiểm tra hoặc chờ chốt thông số trước khi xếp vào giai đoạn.",
+   items:[
+     "Trần sụt giảm tích luỹ toàn tài khoản: chốt mốc tính, mức, hành động khi chạm và cách mở lại.",
+     "Lưới giờ nến XAUUSD lệch 1 giờ ở H2/H4/M45/M90/D1 do giờ bắt đầu ngày giao dịch khác các mã khác.",
+     "Đồng bộ thời gian giữa các máy chạy module.",
+     "Kiểm chất lượng dữ liệu liên tục: nến thiếu, sai OHLC, giá giật."
+   ]},
+  {key:"later", ver:"Sau v1.1", title:"Chưa xếp giai đoạn", date:"", chip:"Lộ trình", cls:"plan",
+   intro:"Các hạng mục đã ghi nhận, sẽ xếp vào các phiên bản sau.",
+   items:[
+     "Trục backtest: đổi tên DE chế độ backtest thành WE; WE vào lệnh theo tín hiệu và xuất file JSON; so khớp với backtest cùng chiến lược trên cTrader. <a href=\"#m-we\">Xem WE</a>",
+     "Tự khởi động lại module sau sự cố. <a href=\"#r-tu-khoi-dong\">Xem mục</a>",
+     "Cảnh báo lỗi nghiêm trọng lên kênh thông báo. <a href=\"#r-canh-bao\">Xem mục</a>",
+     "Mở khoá lỗ ngày bằng tay có kiểm soát. <a href=\"#r-khoa-mo-khoa\">Xem mục</a>",
+     "Phân quyền đọc / ghi cho kho dữ liệu lịch sử. <a href=\"#r-bao-ve-nguon\">Xem mục</a>",
+     "DE chạy nhiều chiến lược; liên hệ giữa các khung thời gian. <a href=\"#r-de-chien-luoc\">Xem mục</a>"
+   ]}
+];
+
+/* ---------- Module ---------- */
+var MODULES = {
+  aosen:{axis:"live", name:"Redis gốc AOSEN", sub:"Nguồn nến thời gian thực",
+    role:"Nguồn nến cho giao dịch thật. Redis gốc tự sao chép sang Instance 1 của trục Redis; hệ thống chỉ đọc bản sao, không module nào ghi vào Redis gốc hay bản sao.",
+    io:[["Đầu ra","Nến đã đóng → Instance 1 (sao chép tự động, gần như tức thì)"]],
+    points:[
+      "Mỗi nến gồm giá mở, cao, thấp, đóng, khối lượng và thời điểm cập nhật; danh sách xếp nến mới nhất trước.",
+      "Chỉ ghi nến đã đóng; giờ nến là giờ MỞ nến, theo UTC.",
+      "8 mã × 14 khung (M5 → W), mỗi khung giữ 1.200 nến; hệ thống chỉ dùng khung từ M5.",
+      "Độ trễ nến M5 đo được: trung vị khoảng 8 giây, p95 10 giây sau khi nến đóng.",
+      "Lưới giờ khác nhau theo mã: ngày giao dịch XAUUSD bắt đầu 23:00 UTC, nên H2/H3/H4/H6/M45/M90/D1 lệch 1 giờ so với mã bắt đầu 22:00."
+    ]},
+  redis:{axis:"live", name:"Trục Redis", sub:"Trung tâm dữ liệu và trạng thái",
+    role:"Xương sống của hệ thống giao dịch. DE và OE không gọi trực tiếp nhau: mọi nến, tín hiệu và trạng thái đều đi qua trục này. Trục gồm 2 instance; cả hai làm việc trên RAM và ghi xuống ổ đĩa.",
+    io:[["Instance 1 · tầng nguồn","Bản sao chỉ đọc của Redis gốc AOSEN, chứa nến thật"],
+        ["Instance 2 · tầng xử lý","Của hệ thống: tín hiệu DE, trạng thái lệnh và rủi ro của OE, khoá chạy một bản"]],
+    points:[
+      "Instance 1 chặn ghi 3 lớp: máy chủ từ chối lệnh ghi, phân quyền chặn đổi cấu hình, code DE chỉ cho phép lệnh đọc. Bật thông báo thay đổi để DE nghe nến mới.",
+      "Mỗi tín hiệu lưu thành bản ghi riêng theo chiến lược, mã, khung và thời điểm nến, đồng thời phát qua kênh Pub/Sub.",
+      "Trạng thái OE lưu theo từng tài khoản: thông tin tài khoản, rủi ro, sổ lệnh, vị thế mở và đã đóng.",
+      "Khoá chạy một bản: một DE duy nhất; mỗi tài khoản chỉ một OE.",
+      "Instance 2 chặn lệnh xoá toàn bộ dữ liệu; tự chạy lại sau sự cố.",
+      "Trục backtest dùng một db riêng của Instance 2. Pub/Sub không tách theo db, nên OE chỉ nhận tín hiệu có bản ghi trong đúng db của mình."
+    ]},
+  de:{axis:"live", name:"DE", sub:"Phân tích và phát tín hiệu",
+    role:"Đọc nến đã đóng từ Instance 1, tính chỉ báo, quyết định tín hiệu theo bộ quy tắc cấu hình, rồi ghi tín hiệu vào Instance 2 và phát cho OE.",
+    io:[["Đầu vào","Nến thật từ Instance 1"],["Đầu ra","Bản ghi chỉ báo, tín hiệu kèm khoảng cách SL/TP, phát qua Pub/Sub"]],
+    points:[
+      "Mỗi cặp mã-khung có cửa sổ và trạng thái riêng; mọi cặp dùng chung một luồng tính chỉ báo.",
+      "Chiến lược đang gắn: hai đường trung bình cắt nhau, lọc bằng MACD; cắt lỗ và chốt lời tính theo bội số ATR.",
+      "Chỉ xét nến mới nhất đã đóng, không vẽ lại. Nến có sẵn lúc khởi động coi là lịch sử.",
+      "Tín hiệu cũ quá 1 khung nến (tính từ lúc nến đóng) thì không phát.",
+      "Ghi và phát trong một giao dịch nguyên tử; có chốt chặn để không phát lần hai.",
+      "Chỉ một DE được chạy (khoá có thời hạn, tự gia hạn); DE thứ hai tự thoát.",
+      "Tự nạp lại cấu hình mỗi 10 giây; cấu hình sai thì giữ bản cũ.",
+      "Kiểm nến: sắp xếp và bỏ trùng, bỏ nến thiếu giá, cảnh báo khi nguồn im quá 3 khung."
+    ]},
+  oe:{axis:"live", name:"OE", sub:"Thực thi lệnh",
+    role:"Nhận tín hiệu từ Instance 2, kiểm rủi ro, tính khối lượng, đặt lệnh lên sàn, rồi ghi trạng thái về Instance 2. Hiện chạy 2 bản (M5 và M45), mỗi bản một tài khoản.",
+    io:[["Đầu vào","Tín hiệu; thông số rủi ro (đọc lại mỗi 3 giây)"],["Đầu ra","Lệnh lên sàn; sổ lệnh, vị thế, rủi ro lên Redis; tin Discord"]],
+    points:[
+      "Chuỗi xử lý: ánh xạ mã → kiểm rủi ro (1) → tính khối lượng → kiểm rủi ro (2) → đặt lệnh.",
+      "Xử lý tín hiệu tuần tự trên một luồng; mỗi lệnh dùng ảnh chụp tài khoản mới từ sàn.",
+      "Mỗi tín hiệu sinh một mã lệnh duy nhất và một khoá lệnh nguyên tử.",
+      "Mọi lệnh gửi kèm SL/TP ngay trong lệnh; sau khi khớp đối chiếu lại với giá khớp thật.",
+      "Đảo chiều: đóng vị thế ngược, kiểm rủi ro lại, bị chặn thì không mở mới.",
+      "Đối chiếu với sàn khi khởi động, khi nối lại, mỗi 60 giây; kiểm SL/TP mỗi 30 giây.",
+      "Nhật ký ghi từng quyết định; ảnh chụp trạng thái mỗi 30 giây; cảnh báo khi độ trễ cao."
+    ]},
+  risk:{axis:"live", name:"Quản trị vốn", sub:"Thuộc OE",
+    role:"Lớp kiểm soát vốn nằm trong OE. Mọi lệnh phải qua 2 lần kiểm (trước và sau khi tính khối lượng).",
+    io:[["Thông số gốc","Lỗ tối đa mỗi ngày (L) và số lệnh mở cùng lúc (N) → rủi ro mỗi lệnh r = L / N"]],
+    points:[
+      "Vốn căn cứ đầu ngày = max(balance đầu ngày, equity lúc mốc ngày); mốc mặc định 00:00 UTC.",
+      "Ngân sách ngày theo trường hợp xấu nhất: lỗ đã chốt + (số vị thế mở + 1) × r ≤ L.",
+      "Chạm ngưỡng lỗ ngày thì khoá cứng đến ngày giao dịch sau.",
+      "Khối lượng: tính phí cả 2 chiều, làm tròn xuống, dưới mức tối thiểu thì từ chối.",
+      "Chốt chặn trước lệnh: 1 vị thế/mã, giới hạn lệnh/phút, độ lệch giá, SL tối đa, SL ≥ k × spread, đòn bẩy, ký quỹ, quy đổi tiền (thiếu tỷ giá thì từ chối).",
+      "Giá đã vượt SL lúc vào thì đóng ngay.",
+      "Dừng khẩn cấp hiện chặn mọi lệnh mới; đóng hết vị thế và bật từ xa thuộc v1.1."
+    ]},
+  san:{axis:"live", name:"Sàn giao dịch", sub:"cTrader · nguồn chuẩn",
+    role:"Nơi khớp lệnh và là nguồn chuẩn về vị thế. Khi trạng thái trên Redis và trên sàn khác nhau, OE lấy theo sàn.",
+    io:[["Kết nối","cTrader Open API; MT5 thuộc kế hoạch v1.1"]],
+    points:[
+      "SL/TP gắn trên server sàn, nên vị thế vẫn được bảo vệ khi OE mất kết nối hay dừng.",
+      "Lệnh chưa rõ kết quả được tra lại theo mã lệnh, không gửi lại."
+    ]},
+  discord:{axis:"live", name:"Discord", sub:"Kênh thông báo",
+    role:"Nhận tin lệnh vào và lệnh đóng từ OE.",
+    io:[],
+    points:["Lỗi nghiêm trọng hiện ghi vào nhật ký hệ thống; đưa lên kênh thông báo thuộc lộ trình."]},
+  ops:{axis:"live", name:"Vận hành và giám sát", sub:"Áp dụng toàn hệ thống",
+    role:"Các yếu tố xuyên suốt mọi module: chạy, theo dõi, cảnh báo và bảo mật.",
+    io:[],
+    points:[
+      "Mỗi module ghi nhật ký riêng; OE có thêm nhật ký quyết định và ảnh chụp trạng thái.",
+      "Các module khởi động thủ công; tự khởi động lại thuộc lộ trình.",
+      "Thông tin bí mật (mật khẩu, token) tách khỏi cấu hình và mã nguồn."
+    ]},
+
+  sql:{axis:"bt", name:"Kho lịch sử SQL", sub:"Điểm bắt đầu của trục backtest",
+    role:"Lưu nến lịch sử dài hạn cho DPS phát lại. Trục backtest bắt đầu khi kho đã có dữ liệu. Không nằm trên luồng giao dịch thật.",
+    io:[["Dữ liệu có sẵn","Nạp từ API nến lịch sử của AOSEN: chỉ thêm, không sửa, không xoá"],["Đầu ra","DPS"]],
+    points:[
+      "3 nhóm dữ liệu theo nguồn con; 38 mã, 17 khung do nguồn tính sẵn.",
+      "Nến trong ngày từ khoảng 2017, D1/W từ 1999.",
+      "Khoá chính chặn nến trùng.",
+      "Đã kiểm đối chiếu: 502 cặp đạt, 1 nến lệch, mẫu 4,3 triệu nến không thiếu, không thừa."
+    ]},
+  dps:{axis:"bt", name:"DPS", sub:"Mô phỏng dữ liệu và kiểm chứng hành vi hệ thống",
+    role:"Phát lại nến lịch sử từ kho SQL vào db backtest của Instance 2 theo đồng hồ giả lập, để WE chạy đúng bộ code như DE khi giao dịch thật.",
+    io:[["Đầu vào","Kho SQL"],["Đầu ra","Nến cùng định dạng thật, vào db backtest"],["Điều khiển","Nút DPS trên chart của WE, hoặc chạy tay"]],
+    points:[
+      "Mỗi bước mô phỏng là một nến của khung gốc; đẩy mọi nến đã đóng tới thời điểm đó, rồi nghỉ một khoảng đặt trước.",
+      "Lúc khởi động chỉ xoá dữ liệu nến của chính các cặp nó phát; không đụng tín hiệu.",
+      "Chặn ghi vào Instance 1.",
+      "OE không tham gia; DPS không tính chỉ số hiệu suất."
+    ]},
+  redisbt:{axis:"bt", name:"Redis · db backtest", sub:"Instance 2, db riêng",
+    role:"Một db riêng trên Instance 2 dành cho backtest, dùng cùng cấu trúc dữ liệu như giao dịch thật; tách bằng db.",
+    io:[["Chứa","Nến do DPS phát lại; chỉ báo và tín hiệu do WE ghi"]],
+    points:[
+      "Tín hiệu backtest là tín hiệu quá khứ nên WE không phát qua Pub/Sub (quá tuổi 1 khung).",
+      "Lớp chặn thứ hai ở OE: chỉ nhận tín hiệu có bản ghi trong đúng db giao dịch thật, nội dung khớp, và còn dưới 5 phút."
+    ]},
+  we:{axis:"bt", name:"WE", sub:"DE chế độ backtest, sẽ đổi tên thành WE",
+    role:"Đọc nến DPS phát lại, tính tín hiệu bằng đúng bộ code của DE, vào lệnh theo tín hiệu, vẽ lại nến trên chart, rồi xuất file JSON để đối chiếu với backtest cùng chiến lược trên cTrader.",
+    io:[["Đầu vào","Nến ở db backtest"],
+        ["Đầu ra · đã có","Chỉ báo và tín hiệu ở db backtest; chart vẽ nến + tín hiệu; nút bật / dừng DPS"],
+        ["Đầu ra · kế hoạch","Vào lệnh theo tín hiệu; file JSON kết quả"]],
+    points:[
+      "<b>Đã có:</b> dùng nguyên bộ code tính như DE giao dịch thật.",
+      "<b>Đã có:</b> chart có nút bật / dừng DPS.",
+      "<b>Đã có:</b> tín hiệu quá khứ quá tuổi 1 khung nên không phát, không tới OE.",
+      "<b>Kế hoạch:</b> đổi tên DE → WE cho chế độ backtest.",
+      "<b>Kế hoạch:</b> vào lệnh theo tín hiệu (giá vào, SL/TP) và thể hiện trên chart.",
+      "<b>Kế hoạch:</b> xuất file JSON kết quả sau mỗi lượt backtest."
+    ]},
+  json:{axis:"bt", plan:true, name:"File JSON kết quả", sub:"Kế hoạch",
+    role:"WE xuất danh sách tín hiệu và lệnh của lượt backtest ra file JSON, làm căn cứ so với backtest trên cTrader.",
+    io:[["Nguồn","WE"],["Dùng cho","Backtest cùng chiến lược trên cTrader"]],
+    points:["Định dạng trường sẽ chốt cùng cách cTrader đọc file, để hai bên so được từng lệnh."]},
+  ctbt:{axis:"bt", plan:true, name:"Backtest trên cTrader", sub:"Kiểm tính đồng nhất · kế hoạch",
+    role:"Chạy backtest đúng chiến lược đó trên cTrader, cùng khoảng thời gian, rồi so với file JSON của WE để kiểm hệ thống cho ra cùng tín hiệu, cùng lệnh.",
+    io:[["Đầu vào","File JSON của WE"],["Kết quả","Mức đồng nhất giữa WE và cTrader"]],
+    points:["Điểm dễ gây lệch khi so: nguồn giá khác nhau, lưới giờ nến (XAUUSD lệch 1 giờ ở H2/H4/M45/M90/D1), spread và phí."]}
+};
+var SECTIONS = [
+  {key:"live", title:"Hệ thống giao dịch", mods:["aosen","redis","de","oe","risk","san","discord","ops"]},
+  {key:"bt", title:"Trục backtest (riêng)", mods:["sql","dps","redisbt","we","json","ctbt"]}
+];
+
+/* ---------- 28 mục đối chiếu ---------- */
+var ROWS = [
+  {id:"r-signal-id", mod:"redis", t:"Signal ID", x:"Mã định danh tín hiệu = kênh (chiến lược_mã_khung) + thời điểm mở nến. OE tạo mã lệnh duy nhất từ đó và ghi vào lệnh trên sàn", m:"Có (định danh tự nhiên)", c:"ok", rel:["de","oe"]},
+  {id:"r-node-id", mod:"redis", t:"Node ID", x:"Mỗi lệnh được định danh bằng OID do chính cTrader cấp, tức mã do sàn sinh ra, cũng là nguồn chuẩn của hệ thống. OID đi xuyên suốt vòng đời lệnh: tín hiệu (chiến lược, mã, khung, thời điểm nến) → mã lệnh gửi sàn → OID lúc mở → OID lúc đóng. Sổ lệnh và vị thế trên Redis đều khoá theo OID, nên từ một lệnh bất kỳ truy ngược được tín hiệu đã sinh ra nó và mọi bước xử lý, không cần thêm mã node riêng", m:"Có (định danh theo OID của sàn)", c:"ok", rel:["oe","san"]},
+  {id:"r-chong-trung", mod:"redis", t:"Chống trùng", x:"DE: ghi và phát trong một thao tác nguyên tử, Lua chặn phát lại. OE: khoá lệnh nguyên tử theo tín hiệu, hỏi lại sàn trước khi gửi", m:"Có, 2 lớp", c:"ok", rel:["de","oe"]},
+  {id:"r-pubsub", mod:"redis", t:"Pub/Sub at-most-once", x:"Đúng như bên duyệt nói. Hệ thống bù một phần: tín hiệu vẫn được lưu, OE nối lại thì lấy tín hiệu mới nhất mỗi kênh nếu còn dưới 5 phút. Thiết kế chủ động bỏ tín hiệu muộn", m:"Có, đúng thiết kế", c:"ok", rel:["oe"]},
+  {id:"r-du-phong", mod:"redis", t:"Redis dự phòng và sao lưu", x:"Cả hai Redis đều ghi xuống ổ đĩa, luôn có bản dự phòng. Khi chạy liên tục, Redis làm việc trên RAM cho nhanh; ổ đĩa giữ bản sao để mất điện hay khởi động lại không mất dữ liệu. Instance 1 chụp toàn bộ (RDB) theo chu kỳ, nếu sập mất tối đa vài phút dữ liệu; vì là bản sao, khởi động lại sẽ tự chép đủ từ nguồn AEN. Instance 2 ghi từng lệnh (AOF) mỗi giây kèm chụp RDB, nếu sập mất tối đa khoảng 1 giây", m:"Có", c:"ok", rel:[]},
+  {id:"r-them-node", mod:"redis", t:"Thêm node không đổi kiến trúc", x:"Thêm mã/khung: chỉ sửa config, DE tự nạp lại. Thêm OE: mỗi tài khoản có khoá riêng", m:"Có", c:"ok", rel:["de","oe"]},
+
+  {id:"r-de-ma-khung", mod:"de", t:"DE: nhiều mã, nhiều khung", x:"Có, mỗi cặp mã-khung độc lập", m:"Có", c:"ok", rel:[]},
+  {id:"r-de-chien-luoc", mod:"de", t:"DE: nhiều chiến lược", x:"Khung đã sẵn, nhưng mới gắn chiến lược MAC. Bật COMBO thì DE từ chối khởi động", m:"Một phần", c:"part", rel:[]},
+  {id:"r-de-lien-khung", mod:"de", t:"DE: liên hệ giữa các khung", x:"Không có. Mỗi khung chạy hoàn toàn độc lập", m:"Chưa có", c:"miss", rel:[]},
+
+  {id:"r-oe-sua-code", mod:"oe", t:"OE có phải sửa code khi đổi chiến lược?", x:"Không. OE chỉ cần tín hiệu, giá và SLD/TPD, bỏ qua các cột chỉ báo. Chỉ phải khai thêm kênh vào config", m:"Có, điểm bán hàng", c:"ok", rel:["de"]},
+  {id:"r-oe-khong-phan-hoi", mod:"oe", t:"OE: lệnh không phản hồi", x:"Đánh dấu “mơ hồ”, tra sàn theo mã lệnh, không bao giờ gửi lại, có cảnh báo CRITICAL", m:"Có, mạnh", c:"ok", rel:["san"]},
+  {id:"r-oe-dao-chieu", mod:"oe", t:"OE: đảo chiều thất bại", x:"Không mở lệnh mới. Đã đóng lệnh cũ mà rủi ro chặn thì cũng không mở", m:"Có", c:"ok", rel:["risk"]},
+  {id:"r-oe-sltp", mod:"oe", t:"OE: không gắn được SL/TP", x:"Mọi lệnh gửi kèm SL/TP ngay trong lệnh. Sau khi khớp, OE đối chiếu SL/TP trên sàn với giá khớp thật; quét lại mỗi 30 giây và ngay khi có báo mất. Bị mất hoặc lệch thì tự đặt lại. Giá đã vượt SL thì đóng vị thế ngay. Riêng trường hợp đặt lại thất bại vì lý do khác (mất kết nối, sàn từ chối), OE báo CRITICAL và thử lại mỗi 30 giây, vị thế vẫn mở", m:"Có", c:"ok", rel:["san"]},
+  {id:"r-oe-mat-ket-noi", mod:"oe", t:"OE: mất kết nối", x:"SL/TP nằm trên server sàn nên vị thế vẫn được bảo vệ; tín hiệu trong lúc mất kết nối bị bỏ", m:"Có", c:"ok", rel:["san","redis"]},
+  {id:"r-oe-nhieu-oe", mod:"oe", t:"Nhiều OE trên một tài khoản", x:"Khoá tài khoản nguyên tử, gia hạn mỗi 10 giây; OE thứ hai tự thoát", m:"Có", c:"ok", rel:["redis"]},
+  {id:"r-dong-bo-khoi-dong", mod:"oe", t:"Đồng bộ trạng thái khi khởi động lại", x:"OE đối chiếu với sàn khi khởi động, khi nối lại, mỗi 60 giây, và kiểm SL/TP mỗi 30 giây. DE coi nến cũ là lịch sử và đồng bộ lại sau khi nối", m:"Có, mạnh", c:"ok", rel:["san","de"]},
+  {id:"r-nhat-ky", mod:"oe", t:"Nhật ký và truy vết", x:"Mỗi tín hiệu một dòng quyết định. Truy được trọn chuỗi tín hiệu → lệnh → vị thế → đóng", m:"Có, mạnh", c:"ok", rel:["ops"]},
+
+  {id:"r-von-dau-ngay", mod:"risk", t:"Vốn đầu ngày", x:"max(balance đầu ngày, equity lúc mốc ngày), mốc 00:00 UTC chỉnh được", m:"Có", c:"ok", rel:[]},
+  {id:"r-vi-the-hom-truoc", mod:"risk", t:"Vị thế từ hôm trước", x:"Mỗi vị thế đang mở (kể cả lệnh tay) chiếm 1 suất rủi ro", m:"Có", c:"ok", rel:[]},
+  {id:"r-loi-trong-ngay", mod:"risk", t:"Lợi nhuận trong ngày", x:"Không nới ngân sách", m:"Có", c:"ok", rel:[]},
+  {id:"r-khoa-mo-khoa", mod:"risk", t:"Khoá và mở khoá", x:"Chạm ngưỡng lỗ thì khoá đến ngày sau. Hàm mở khoá tay có trong code nhưng không chỗ nào gọi", m:"Một phần", c:"part", rel:[]},
+  {id:"r-nguong-thiet-ke", mod:"risk", t:"Ngưỡng thiết kế và lỗ thực tế", x:"Code đã phân biệt; white paper cần viết ra (giá nhảy cóc, trượt giá)", m:"Cần viết", c:"info", rel:["san"]},
+
+  {id:"r-canh-bao", mod:"ops", t:"Cảnh báo", x:"Discord chỉ báo lệnh vào và lệnh đóng. Lỗi chỉ ghi log; webhook giám sát chưa cấu hình", m:"Thiếu", c:"miss", rel:["oe","discord"]},
+  {id:"r-tu-khoi-dong", mod:"ops", t:"Tự khởi động lại", x:"Chỉ container Redis tự chạy lại. DE, OE, Datafeed chạy tay; đã có nhiều lần tắt ngang không tự hồi", m:"Thiếu", c:"miss", rel:["de","oe","redis"]},
+  {id:"r-bao-mat", mod:"ops", t:"Bảo mật", x:"Mật khẩu ở .env; OE kiểm đúng số tài khoản sàn và vai trò master. Lệnh ROLE bị từ chối thì chỉ cảnh báo", m:"Một phần", c:"part", rel:["oe","redis"]},
+
+  {id:"r-nguon-goc", mod:"sql", t:"Nguồn gốc dữ liệu", x:"SenApi của bên ngoài. Cap từ khoảng 2017, D1/W từ 1999. Tvc từ 2016. 38 mã, 17 khung, khoảng 172 triệu nến", m:"Có, cần viết đúng", c:"ok", rel:[]},
+  {id:"r-bao-ve-nguon", mod:"sql", t:"Bảo vệ dữ liệu nguồn", x:"Redis: bản sao chỉ đọc, ACL, code chặn ghi, cấm FLUSH. SQL: tài khoản quyền chủ (db_owner), không có phân quyền", m:"Một phần", c:"part", rel:["redis","aosen"]},
+  {id:"r-dps-pham-vi", mod:"dps", t:"DPS: phạm vi", x:"Chỉ cấp nến cho DE, đúng định dạng thật. Không kiểm OE, không tính chỉ số hiệu suất", m:"Đúng như bên duyệt đoán", c:"info", rel:["we"]}
+];
+
+/* ---------- Đường nối ---------- */
+var EDGES = {
+  "e-goc-inst1":{from:"aosen", to:"redis", label:"Sao chép tự động",
+    x:"Redis gốc AOSEN tự sao chép nến sang Instance 1 gần như tức thì. Instance 1 là bản sao chỉ đọc: máy chủ từ chối lệnh ghi, phân quyền chặn đổi cấu hình, code DE chỉ cho phép lệnh đọc. Bản sao bật thông báo thay đổi để DE nghe nến mới."},
+  "e-inst1-de":{from:"redis", to:"de", label:"Nến đã đóng",
+    x:"DE đọc nến thật từ Instance 1: nghe thông báo có nến mới, có thêm đồng bộ toàn bộ mỗi 30 giây và đồng bộ lại sau khi nối lại. Chỉ xét nến đã đóng; nến có sẵn lúc khởi động coi là lịch sử, không phát."},
+  "e-de-inst2":{from:"de", to:"redis", label:"Tín hiệu + phát Pub/Sub",
+    x:"Với mỗi cặp mã-khung, DE ghi bản ghi chỉ báo và bản ghi tín hiệu (kèm khoảng cách SL/TP) vào Instance 2, đồng thời phát tín hiệu qua Pub/Sub trong cùng một giao dịch nguyên tử; có chốt chặn để không phát lần hai. Tín hiệu cũ quá 1 khung nến (tính từ lúc nến đóng) thì không phát."},
+  "e-inst2-oe":{from:"redis", to:"oe", label:"Tín hiệu",
+    x:"OE nghe các kênh tín hiệu đã khai báo. Tín hiệu chỉ được xử lý khi còn dưới 5 phút kể từ lúc nến đóng, không trùng, không sai thứ tự, và có bản ghi trong đúng db của OE với nội dung khớp. Nối lại Redis thì lấy tín hiệu mới nhất mỗi kênh nếu còn hạn. Pub/Sub là at-most-once: tín hiệu lỡ do mất kết nối thì bỏ, theo đúng thiết kế (không vào lệnh muộn)."},
+  "e-oe-inst2":{from:"oe", to:"redis", label:"Lệnh · vị thế · rủi ro",
+    x:"OE ghi trạng thái theo tài khoản: thông tin tài khoản và rủi ro (cập nhật mỗi 3 giây), sổ lệnh với khoá nguyên tử chống trùng, vị thế mở và đã đóng. Khoá tài khoản gia hạn mỗi 10 giây. Chiều ngược lại, OE đọc ngưỡng lỗ ngày, số lệnh tối đa và danh sách kênh mỗi 3 giây."},
+  "e-oe-san":{from:"oe", to:"san", label:"Lệnh · đối chiếu",
+    x:"OE đặt lệnh qua cTrader Open API, SL/TP gửi kèm ngay trong lệnh và nằm trên server sàn. Sàn là nguồn chuẩn: OE đối chiếu vị thế khi khởi động, khi nối lại và mỗi 60 giây; kiểm SL/TP mỗi 30 giây. Lệnh chưa rõ kết quả được tra theo mã lệnh, không gửi lại."},
+  "e-oe-discord":{from:"oe", to:"discord", label:"Báo lệnh",
+    x:"OE gửi tin lệnh vào và lệnh đóng lên Discord."},
+
+  "e-sql-dps":{from:"sql", to:"dps", label:"Đọc nến lịch sử",
+    x:"DPS đọc nến lịch sử từ kho SQL trong khoảng thời gian cần mô phỏng."},
+  "e-dps-redisbt":{from:"dps", to:"redisbt", label:"Nến phát lại",
+    x:"DPS phát lại nến theo đồng hồ giả lập: mỗi bước một nến của khung gốc, đẩy mọi nến đã đóng tới thời điểm đó. Ghi đúng định dạng nến như dữ liệu thật, vào db backtest. Chặn ghi vào Instance 1."},
+  "e-redisbt-we":{from:"redisbt", to:"we", label:"Nến phát lại",
+    x:"WE đọc nến DPS phát lại trong db backtest, cùng định dạng và cùng code tính như DE khi giao dịch thật."},
+  "e-we-redisbt":{from:"we", to:"redisbt", label:"Tín hiệu backtest",
+    x:"WE ghi chỉ báo và tín hiệu vào db backtest để vẽ chart. Tín hiệu quá khứ quá tuổi 1 khung nên không phát, không tới OE."},
+  "e-we-dps":{from:"we", to:"dps", label:"Nút DPS trên chart",
+    x:"Trên chart của WE có nút bật / dừng DPS; WE gọi DPS và theo dõi tiến độ từng bước. DPS cũng có thể chạy tay."},
+  "e-we-json":{from:"we", to:"json", label:"Xuất file JSON", plan:true,
+    x:"Kế hoạch: sau mỗi lượt backtest, WE xuất file JSON gồm các tín hiệu và lệnh đã vào trên dữ liệu quá khứ."},
+  "e-json-ctbt":{from:"json", to:"ctbt", label:"So khớp với cTrader", plan:true,
+    x:"Kế hoạch: chạy backtest đúng chiến lược đó trên cTrader cùng khoảng thời gian, so từng tín hiệu / lệnh với file JSON của WE để kiểm tính đồng nhất."}
+};
+
+var LV = {ok:"Có", part:"Một phần", miss:"Thiếu / Chưa có", info:"Ghi chú"};
+var AX = {live:"Hệ thống giao dịch", bt:"Trục backtest"};
+var rowById = {}; ROWS.forEach(function(r){ rowById[r.id] = r; });
+
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+function rowsOf(mod){ return ROWS.filter(function(r){ return r.mod === mod; }); }
+function modLink(id){ return '<a class="tag" href="#m-' + id + '">' + esc(MODULES[id].name) + '</a>'; }
+function edgesOf(id){ return Object.keys(EDGES).filter(function(k){ return EDGES[k].from === id || EDGES[k].to === id; }); }
+function axisChip(a){ return '<span class="chip ' + a + '">' + AX[a] + '</span>'; }
+function qa(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+/* ---------- Đầu trang / cuối trang ---------- */
+document.getElementById("verBadge").textContent = CURRENT.ver;
+document.getElementById("verDate").textContent = "Cập nhật " + CURRENT.date;
+document.getElementById("foot").innerHTML = "Kiến trúc hệ thống ATS " + esc(CURRENT.ver) + " · cập nhật " + esc(CURRENT.date) +
+  ". Tài liệu mô tả kiến trúc kỹ thuật, không phải lời khuyên đầu tư. Giao dịch tài chính có rủi ro mất vốn; kết quả quá khứ không bảo đảm kết quả tương lai.";
+
+/* ---------- Cây ---------- */
+var state = {q:"", f:"all", collapsed:{}};
+function match(r){
+  if (state.f !== "all" && r.c !== state.f) return false;
+  if (!state.q) return true;
+  return (r.t + " " + r.x + " " + r.m + " " + MODULES[r.mod].name).toLowerCase().indexOf(state.q) !== -1;
+}
+function renderTree(){
+  var html = "", any = false, filtering = state.q || state.f !== "all";
+  SECTIONS.forEach(function(sec){
+    var part = "";
+    sec.mods.forEach(function(id){
+      var m = MODULES[id], all = rowsOf(id), shown = all.filter(match);
+      var nameHit = state.q && (m.name + " " + m.sub).toLowerCase().indexOf(state.q) !== -1;
+      if (filtering && !shown.length && !nameHit) return;
+      var gaps = all.filter(function(r){ return r.c === "miss" || r.c === "part"; }).length;
+      var cnt = all.length ? (all.length + " mục" + (gaps ? " · " + gaps + " cần xử lý" : "")) : (m.plan ? "kế hoạch" : "mô tả");
+      var col = !filtering && state.collapsed[id];
+      part += '<li class="tmod' + (col ? " collapsed" : "") + '"><div class="tmod-row">' +
+        (all.length ? '<button class="tog" type="button" data-tog="' + id + '" aria-label="Thu gọn / mở">' + (col ? "▶" : "▼") + '</button>' : '<span class="tog"></span>') +
+        '<a class="tlink" href="#m-' + id + '" data-k="m-' + id + '">' + esc(m.name) + '<span class="cnt">' + cnt + '</span></a></div>';
+      if (shown.length){
+        part += '<ul class="tchild">' + shown.map(function(r){
+          return '<li><a href="#' + r.id + '" data-k="' + r.id + '"><span class="dot ' + r.c + '"></span><span>' + esc(r.t) + '</span></a></li>';
+        }).join("") + '</ul>';
+      }
+      part += '</li>';
+    });
+    if (part){
+      any = true;
+      html += '<div class="tsec' + (sec.key === "bt" ? " bt" : "") + '">' + sec.title + '<span class="ln"></span></div><ul>' + part + '</ul>';
+    }
+  });
+  document.getElementById("tree").innerHTML = any ? html : '<div class="empty">Không có mục nào khớp.</div>';
+  markActive();
+}
+
+/* ---------- Chi tiết ---------- */
+function rowTable(list){
+  if (!list.length) return '<p style="color:var(--muted)">Không có mục đối chiếu nào thuộc khối này.</p>';
+  return '<table class="rows"><thead><tr><th>Hạng mục</th><th>Mức</th><th>Hệ thống hiện có</th></tr></thead><tbody>' +
+    list.map(function(r){
+      return '<tr><td><a href="#' + r.id + '">' + esc(r.t) + '</a></td><td><span class="chip ' + r.c + '">' + esc(r.m) + '</span></td><td>' + esc(r.x) + '</td></tr>';
+    }).join("") + '</tbody></table>';
+}
+function linkBar(){ return '<div class="linkbar"><button class="btn" type="button" id="copyLink">Sao chép link mục này</button><span id="copied"></span></div>'; }
+function flow(ids){ return '<ol class="pts">' + ids.map(function(k){ var e = EDGES[k];
+  return '<li>' + esc(MODULES[e.from].name) + ' → ' + esc(MODULES[e.to].name) + ': <a href="#' + k + '">' + esc(e.label) + '</a></li>'; }).join("") + '</ol>'; }
+
+function showOverview(){
+  var c = {ok:0,part:0,miss:0,info:0}; ROWS.forEach(function(r){ c[r.c]++; });
+  var gaps = ROWS.filter(function(r){ return r.c === "miss" || r.c === "part"; });
+  return '<div class="crumb">Tổng quan · ' + esc(CURRENT.ver) + ' · cập nhật ' + esc(CURRENT.date) + '</div><h2>Kiến trúc và năng lực hệ thống ATS</h2>' +
+    '<p class="sub">28 hạng mục đối chiếu, xếp theo khối của hệ thống giao dịch (25 mục) và trục backtest (3 mục). Bấm vào khối, đường nối hoặc một mục trong cây để xem chi tiết; mỗi mục có link riêng. Hướng nâng cấp xem ở <a href="#lo-trinh">Lộ trình</a>.</p>' +
+    '<div class="stats">' + ['ok','part','miss','info'].map(function(k){ return '<div class="stat ' + k + '"><b>' + c[k] + '</b><span>' + LV[k] + '</span></div>'; }).join("") + '</div>' +
+    '<h3>Luồng giao dịch thật</h3>' + flow(["e-goc-inst1","e-inst1-de","e-de-inst2","e-inst2-oe","e-oe-san","e-oe-inst2","e-oe-discord"]) +
+    '<h3>Trục backtest (riêng, OE không tham gia)</h3>' + flow(["e-sql-dps","e-dps-redisbt","e-redisbt-we","e-we-redisbt","e-we-dps","e-we-json","e-json-ctbt"]) +
+    '<h3>Các mục còn cần xử lý (' + gaps.length + ')</h3>' + rowTable(gaps);
+}
+function showRoadmap(){
+  return '<div class="crumb"><a href="#">Tổng quan</a> › Lộ trình</div><h2>Lộ trình nâng cấp</h2>' +
+    '<p class="sub">Mỗi giai đoạn hoàn thành sẽ thành một phiên bản mới của tài liệu này. Phiên bản hiện tại: ' + esc(CURRENT.ver) + ' (' + esc(CURRENT.date) + ').</p>' +
+    '<div class="phases">' + ROADMAP.map(function(p){
+      return '<div class="phase ' + p.key + '" id="gd-' + p.key + '"><div class="phase-h"><b>' + esc(p.ver) + '</b><span>' + esc(p.title) + '</span>' +
+        '<span class="chip ' + p.cls + '">' + esc(p.chip) + '</span>' + (p.date ? '<span class="d">' + esc(p.date) + '</span>' : '') + '</div>' +
+        '<p>' + esc(p.intro) + '</p><ul class="pts">' + p.items.map(function(i){ return '<li>' + i + '</li>'; }).join("") + '</ul></div>';
+    }).join("") + '</div>' + linkBar();
+}
+function showVersions(){
+  return '<div class="crumb"><a href="#">Tổng quan</a> › Phiên bản</div><h2>Lịch sử phiên bản</h2>' +
+    '<p class="sub">Mỗi lần nâng cấp, tài liệu được cập nhật và ghi lại tại đây, mới nhất ở trên.</p>' +
+    '<table class="ver"><thead><tr><th>Phiên bản</th><th>Ngày</th><th>Nội dung</th></tr></thead><tbody>' +
+    VERSIONS.map(function(v){ return '<tr><td><b>' + esc(v.ver) + '</b></td><td>' + esc(v.date) + '</td><td>' + esc(v.note) + '</td></tr>'; }).join("") +
+    '</tbody></table>' + linkBar();
+}
+function showModule(id){
+  var m = MODULES[id]; if (!m) return null;
+  var h = '<div class="crumb"><a href="#">Tổng quan</a> › ' + AX[m.axis] + '</div><h2>' + esc(m.name) + '</h2>' +
+    '<p class="sub">' + esc(m.sub) + ' &nbsp;' + axisChip(m.axis) + (m.plan ? ' <span class="chip plan">Kế hoạch</span>' : '') + '</p><p>' + esc(m.role) + '</p>';
+  if (m.io.length) h += '<dl class="kv">' + m.io.map(function(p){ return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join("") + '</dl>';
+  h += '<h3>Cơ chế chính</h3><ul class="pts">' + m.points.map(function(p){ return '<li>' + p + '</li>'; }).join("") + '</ul>';
+  var es = edgesOf(id);
+  if (es.length){
+    h += '<h3>Liên hệ</h3><ul class="pts">' + es.map(function(k){
+      var e = EDGES[k], out = e.from === id, other = out ? e.to : e.from;
+      return '<li>' + (out ? "Gửi tới " : "Nhận từ ") + esc(MODULES[other].name) + ': <a href="#' + k + '">' + esc(e.label) + '</a></li>';
+    }).join("") + '</ul>';
+  }
+  h += '<h3>Đối chiếu (' + rowsOf(id).length + ')</h3>' + rowTable(rowsOf(id));
+  return h + linkBar();
+}
+function showRow(id){
+  var r = rowById[id]; if (!r) return null;
+  var m = MODULES[r.mod];
+  var h = '<div class="crumb"><a href="#">Tổng quan</a> › ' + AX[m.axis] + ' › <a href="#m-' + r.mod + '">' + esc(m.name) + '</a></div>' +
+    '<h2>' + esc(r.t) + '</h2><p class="sub"><span class="chip ' + r.c + '">' + esc(r.m) + '</span></p>' +
+    '<dl class="kv"><dt>Hệ thống hiện có</dt><dd>' + esc(r.x) + '</dd>' +
+    '<dt>Thuộc khối</dt><dd><div class="tags">' + modLink(r.mod) + '</div></dd>' +
+    (r.rel.length ? '<dt>Liên quan</dt><dd><div class="tags">' + r.rel.map(modLink).join("") + '</div></dd>' : '') + '</dl>';
+  var sib = rowsOf(r.mod).filter(function(s){ return s.id !== id; });
+  if (sib.length) h += '<h3>Các mục khác trong ' + esc(m.name) + '</h3>' + rowTable(sib);
+  return h + linkBar();
+}
+function showEdge(id){
+  var e = EDGES[id]; if (!e) return null;
+  var ax = MODULES[e.from].axis;
+  return '<div class="crumb"><a href="#">Tổng quan</a> › ' + AX[ax] + ' › Đường nối</div>' +
+    '<h2>' + esc(MODULES[e.from].name) + ' → ' + esc(MODULES[e.to].name) + '</h2>' +
+    '<p class="sub">' + esc(e.label) + ' &nbsp;' + axisChip(ax) + (e.plan ? ' <span class="chip plan">Kế hoạch</span>' : '') + '</p><p>' + esc(e.x) + '</p>' +
+    '<h3>Hai đầu</h3><div class="tags">' + modLink(e.from) + modLink(e.to) + '</div>' + linkBar();
+}
+
+/* ---------- Tab sơ đồ ---------- */
+function showView(v){
+  qa(".tab").forEach(function(t){ t.setAttribute("aria-selected", t.getAttribute("data-view") === v ? "true" : "false"); });
+  qa("svg.map").forEach(function(s){
+    if (s.getAttribute("data-view") === v) s.removeAttribute("hidden"); else s.setAttribute("hidden", "");
+  });
+  qa(".dg-note").forEach(function(p){ p.hidden = p.getAttribute("data-note") !== v; });
+}
+function axisOf(k){
+  if (k.indexOf("m-") === 0 && MODULES[k.slice(2)]) return MODULES[k.slice(2)].axis;
+  if (k.indexOf("r-") === 0 && rowById[k]) return MODULES[rowById[k].mod].axis;
+  if (k.indexOf("e-") === 0 && EDGES[k]) return MODULES[EDGES[k].from].axis;
+  return null;
+}
+
+/* ---------- Đánh dấu ---------- */
+var current = "";
+function markActive(){
+  var mod = null, edge = null;
+  if (current.indexOf("m-") === 0) mod = current.slice(2);
+  else if (current.indexOf("r-") === 0 && rowById[current]) mod = rowById[current].mod;
+  else if (current.indexOf("e-") === 0) edge = current;
+  qa(".map .nd").forEach(function(n){
+    var id = n.getAttribute("data-id");
+    var on = id === mod || (edge && EDGES[edge] && (EDGES[edge].from === id || EDGES[edge].to === id));
+    n.classList.toggle("active", !!on);
+  });
+  qa(".map .ed").forEach(function(g){ g.classList.toggle("active", g.getAttribute("data-id") === edge); });
+  qa("#tree [data-k]").forEach(function(a){ a.classList.toggle("active", a.getAttribute("data-k") === current); });
+  qa(".qnav a").forEach(function(a){ a.classList.toggle("active", a.getAttribute("data-k") === current); });
+}
+
+function route(){
+  var h = "";
+  try { h = decodeURIComponent(location.hash.slice(1)); } catch (err) { h = ""; }
+  current = h;
+  var out = null;
+  if (h === "lo-trinh") out = showRoadmap();
+  else if (h === "phien-ban") out = showVersions();
+  else if (h.indexOf("m-") === 0) out = showModule(h.slice(2));
+  else if (h.indexOf("r-") === 0) out = showRow(h);
+  else if (h.indexOf("e-") === 0) out = showEdge(h);
+  if (out === null){ current = ""; out = showOverview(); }
+  var ax = axisOf(current); if (ax) showView(ax);
+  if (current.indexOf("r-") === 0 && state.collapsed[rowById[current].mod]){ state.collapsed[rowById[current].mod] = false; renderTree(); }
+  var det = document.getElementById("detail");
+  det.innerHTML = out;
+  markActive();
+  closeDrawer();
+  qa(".mnav [data-act]").forEach(function(b){
+    var a = b.getAttribute("data-act");
+    b.classList.toggle("on", (a === "home" && current === "") || (a === "road" && current === "lo-trinh"));
+  });
+  var cp = document.getElementById("copyLink");
+  if (cp) cp.addEventListener("click", function(){
+    var msg = document.getElementById("copied");
+    try { navigator.clipboard.writeText(location.href).then(function(){ msg.textContent = "Đã sao chép."; }, function(){ msg.textContent = location.href; }); }
+    catch (err) { msg.textContent = location.href; }
+  });
+  if (current){
+    var r = det.getBoundingClientRect();
+    if (r.top > window.innerHeight - 120 || r.bottom < 80) det.scrollIntoView({behavior: firstRoute ? "auto" : "smooth", block:"start"});
+  }
+  firstRoute = false;
+}
+var firstRoute = true;
+
+/* ---------- Ngăn kéo danh mục + thanh đáy (điện thoại) ---------- */
+function openDrawer(){ document.body.classList.add("drawer-open"); var q = document.getElementById("q"); if (q) q.blur(); }
+function closeDrawer(){ document.body.classList.remove("drawer-open"); }
+document.getElementById("drawerX").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") closeDrawer(); });
+qa(".mnav [data-act]").forEach(function(b){
+  b.addEventListener("click", function(){
+    var a = b.getAttribute("data-act");
+    if (a === "tree"){ openDrawer(); return; }
+    closeDrawer();
+    if (a === "home"){ go(""); window.scrollTo({top:0, behavior:"smooth"}); }
+    else if (a === "map"){ document.querySelector(".dg").scrollIntoView({behavior:"smooth", block:"start"}); }
+    else if (a === "road"){ go("lo-trinh"); }
+  });
+});
+
+/* ---------- Sự kiện ---------- */
+function go(k){ if (location.hash.slice(1) === k) route(); else location.hash = k; }
+qa(".map .nd").forEach(function(n){
+  var k = "m-" + n.getAttribute("data-id");
+  n.addEventListener("click", function(ev){ ev.stopPropagation(); go(k); });
+  n.addEventListener("keydown", function(ev){ if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); go(k); } });
+});
+qa(".map .ed").forEach(function(g){ g.addEventListener("click", function(){ go(g.getAttribute("data-id")); }); });
+qa(".tab").forEach(function(t){ t.addEventListener("click", function(){ showView(t.getAttribute("data-view")); }); });
+document.getElementById("tree").addEventListener("click", function(ev){
+  var t = ev.target.closest("[data-tog]");
+  if (t){ var id = t.getAttribute("data-tog"); state.collapsed[id] = !state.collapsed[id]; renderTree(); return; }
+  if (ev.target.closest("a")) closeDrawer();
+});
+document.getElementById("q").addEventListener("input", function(ev){ state.q = ev.target.value.trim().toLowerCase(); renderTree(); });
+qa(".fchip").forEach(function(b){
+  b.addEventListener("click", function(){
+    state.f = b.getAttribute("data-f");
+    qa(".fchip").forEach(function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    renderTree();
+  });
+});
+window.addEventListener("hashchange", function(){ route(); });
+
+/* Giao diện sáng / tối */
+var KEY = "ats-arch-theme";
+try { var saved = localStorage.getItem(KEY); if (saved) document.documentElement.setAttribute("data-theme", saved); } catch (err) {}
+document.getElementById("themeBtn").addEventListener("click", function(){
+  var cur = document.documentElement.getAttribute("data-theme");
+  var dark = cur ? cur === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  var next = dark ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem(KEY, next); } catch (err) {}
+});
+
+renderTree();
+route();
+})();
+</script>
+</body>
+</html>
