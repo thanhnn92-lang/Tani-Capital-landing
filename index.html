@@ -179,6 +179,8 @@ table.ver{width:100%;border-collapse:collapse;font-size:14px}
 table.ver th{text-align:left;font-size:12px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--border)}
 table.ver td{padding:8px;border-bottom:1px solid var(--border);vertical-align:top}
 
+table.gloss td:first-child{width:20%} table.gloss td:nth-child(2){width:26%;color:var(--muted)}
+.dg-note.abbr{font-size:12px}
 .foot{max-width:1440px;margin:0 auto;padding:4px 20px 28px;font-size:12px;color:var(--muted)}
 
 /* Điện thoại: sơ đồ dọc, ngăn kéo danh mục, thanh điều hướng đáy */
@@ -217,6 +219,8 @@ svg.map[hidden]{display:none !important}
   table.rows tr:last-child{border-bottom:0}
   table.rows td{display:block;border:0;padding:2px 0}
   table.rows td:first-child a{font-weight:600}
+  table.gloss td:first-child,table.gloss td:nth-child(2){width:auto}
+  table.gloss .nofull{display:none}
   .phase{padding:12px 14px}
   .foot{padding:4px 16px 20px}
 
@@ -236,7 +240,7 @@ svg.map[hidden]{display:none !important}
   .tchild a{padding:8px;font-size:14px}
 
   /* Thanh điều hướng đáy */
-  .mnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;
+  .mnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;
     background:var(--surface);border-top:1px solid var(--border);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
   .mnav button{font:inherit;font-size:11.5px;font-weight:600;background:none;border:0;color:var(--muted);
     padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;border-radius:8px}
@@ -265,6 +269,7 @@ svg.map[hidden]{display:none !important}
       <nav class="qnav" aria-label="Mục chính">
         <a href="#" data-k="">Tổng quan</a>
         <a href="#lo-trinh" data-k="lo-trinh">Lộ trình</a>
+        <a href="#thuat-ngu" data-k="thuat-ngu">Thuật ngữ</a>
         <a href="#phien-ban" data-k="phien-ban">Phiên bản</a>
       </nav>
       <input class="search" id="q" type="search" placeholder="Tìm: SL/TP, khoá, Redis, DPS…" aria-label="Tìm trong cây">
@@ -287,6 +292,7 @@ svg.map[hidden]{display:none !important}
       </div>
 
       <p class="dg-note" data-note="live">Luồng giao dịch thật. Redis ở tâm: các module không gọi trực tiếp nhau. Bấm vào khối hoặc đường nối để xem chi tiết.</p>
+      <p class="dg-note abbr">DE = Data Engine · OE = Order Engine · DPS = Data Provider Simulator · <a href="#thuat-ngu">Xem thuật ngữ</a></p>
       <p class="dg-note" data-note="bt" hidden>Trục riêng để kiểm chứng, không nằm trên luồng giao dịch; bắt đầu khi kho SQL đã có dữ liệu. Dùng db riêng của Redis; OE không tham gia. Nét đứt tím: kế hoạch, chưa có.</p>
 
       <!-- ===== Hệ thống giao dịch ===== -->
@@ -331,13 +337,13 @@ svg.map[hidden]{display:none !important}
         <g class="nd" data-id="de" tabindex="0" role="button" aria-label="DE">
           <rect class="box" x="30" y="190" width="190" height="120" rx="10"/>
           <text class="t" x="125" y="238" text-anchor="middle">DE</text>
-          <text class="s" x="125" y="260" text-anchor="middle">Phân tích &amp;</text>
-          <text class="s" x="125" y="276" text-anchor="middle">phát tín hiệu</text></g>
+          <text class="s" x="125" y="260" text-anchor="middle">Data Engine</text>
+          <text class="s" x="125" y="276" text-anchor="middle">phân tích &amp; phát tín hiệu</text></g>
 
         <g class="nd" data-id="oe" tabindex="0" role="button" aria-label="OE">
           <rect class="box" x="340" y="440" width="340" height="120" rx="12"/>
           <text class="t" x="510" y="466" text-anchor="middle">OE</text>
-          <text class="s" x="510" y="484" text-anchor="middle">Thực thi lệnh</text></g>
+          <text class="s" x="510" y="484" text-anchor="middle">Order Engine · thực thi lệnh</text></g>
         <g class="nd inner" data-id="risk" tabindex="0" role="button" aria-label="Quản trị vốn">
           <rect class="box" x="360" y="498" width="300" height="46" rx="8"/>
           <text class="t" x="510" y="526" text-anchor="middle">Quản trị vốn (thuộc OE)</text></g>
@@ -387,7 +393,7 @@ svg.map[hidden]{display:none !important}
         <g class="nd" data-id="dps" tabindex="0" role="button" aria-label="DPS">
           <rect class="box" x="250" y="40" width="170" height="72" rx="10"/>
           <text class="t" x="335" y="72" text-anchor="middle">DPS</text>
-          <text class="s" x="335" y="92" text-anchor="middle">phát lại nến</text></g>
+          <text class="s" x="335" y="92" text-anchor="middle">Data Provider Simulator</text></g>
         <g class="nd" data-id="redisbt" tabindex="0" role="button" aria-label="Redis db backtest">
           <rect class="box" x="480" y="40" width="200" height="72" rx="10"/>
           <text class="t" x="580" y="72" text-anchor="middle">Redis · db backtest</text>
@@ -443,7 +449,7 @@ svg.map[hidden]{display:none !important}
         <g class="nd" data-id="de" tabindex="0" role="button" aria-label="DE">
           <rect class="box" x="60" y="206" width="280" height="60" rx="10"/>
           <text class="t" x="200" y="232" text-anchor="middle">DE</text>
-          <text class="s" x="200" y="251" text-anchor="middle">phân tích &amp; phát tín hiệu</text></g>
+          <text class="s" x="200" y="251" text-anchor="middle">Data Engine · phân tích &amp; phát tín hiệu</text></g>
         <g class="nd hub" data-id="redis" tabindex="0" role="button" aria-label="Trục Redis, Instance 2">
           <rect class="box" x="60" y="306" width="280" height="72" rx="10"/>
           <text class="t" x="200" y="332" text-anchor="middle">Instance 2 · tầng xử lý</text>
@@ -452,7 +458,7 @@ svg.map[hidden]{display:none !important}
         <g class="nd" data-id="oe" tabindex="0" role="button" aria-label="OE">
           <rect class="box" x="60" y="420" width="280" height="106" rx="12"/>
           <text class="t" x="200" y="444" text-anchor="middle">OE</text>
-          <text class="s" x="200" y="462" text-anchor="middle">thực thi lệnh</text></g>
+          <text class="s" x="200" y="462" text-anchor="middle">Order Engine · thực thi lệnh</text></g>
         <g class="nd inner" data-id="risk" tabindex="0" role="button" aria-label="Quản trị vốn">
           <rect class="box" x="80" y="474" width="240" height="40" rx="8"/>
           <text class="t" x="200" y="499" text-anchor="middle">Quản trị vốn (thuộc OE)</text></g>
@@ -501,7 +507,7 @@ svg.map[hidden]{display:none !important}
         <g class="nd" data-id="dps" tabindex="0" role="button" aria-label="DPS">
           <rect class="box" x="60" y="106" width="280" height="56" rx="10"/>
           <text class="t" x="200" y="131" text-anchor="middle">DPS</text>
-          <text class="s" x="200" y="150" text-anchor="middle">phát lại nến</text></g>
+          <text class="s" x="200" y="150" text-anchor="middle">Data Provider Simulator · phát lại nến</text></g>
         <g class="nd" data-id="redisbt" tabindex="0" role="button" aria-label="Redis db backtest">
           <rect class="box" x="60" y="202" width="280" height="56" rx="10"/>
           <text class="t" x="200" y="227" text-anchor="middle">Redis · db backtest</text>
@@ -540,6 +546,7 @@ svg.map[hidden]{display:none !important}
   <button type="button" data-act="map"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>Sơ đồ</button>
   <button type="button" data-act="tree"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Danh mục</button>
   <button type="button" data-act="road"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h6a4 4 0 0 1 0 8h-4a4 4 0 0 0 0 8h6"/></svg>Lộ trình</button>
+  <button type="button" data-act="terms"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Thuật ngữ</button>
 </nav>
 
 <script>
@@ -552,7 +559,7 @@ svg.map[hidden]{display:none !important}
    ===================================================================== */
 var CURRENT = {ver:"v1.0", date:"09/12/2026"};
 var VERSIONS = [
-  {ver:"v1.0", date:"09/12/2026", note:"Bản đầu tiên: sơ đồ hệ thống giao dịch và trục backtest riêng; 28 mục đối chiếu năng lực theo module; lộ trình nâng cấp theo giai đoạn."}
+  {ver:"v1.0", date:"09/12/2026", note:"Bản đầu tiên: sơ đồ hệ thống giao dịch và trục backtest riêng; 28 mục đối chiếu năng lực theo module; lộ trình nâng cấp theo giai đoạn; bảng thuật ngữ (DE, OE, DPS…)."}
 ];
 
 /* ---------- Lộ trình theo giai đoạn ---------- */
@@ -618,7 +625,7 @@ var MODULES = {
       "Instance 2 chặn lệnh xoá toàn bộ dữ liệu; tự chạy lại sau sự cố.",
       "Trục backtest dùng một db riêng của Instance 2. Pub/Sub không tách theo db, nên OE chỉ nhận tín hiệu có bản ghi trong đúng db của mình."
     ]},
-  de:{axis:"live", name:"DE", sub:"Phân tích và phát tín hiệu",
+  de:{axis:"live", name:"DE", sub:"Data Engine · phân tích và phát tín hiệu",
     role:"Đọc nến đã đóng từ Instance 1, tính chỉ báo, quyết định tín hiệu theo bộ quy tắc cấu hình, rồi ghi tín hiệu vào Instance 2 và phát cho OE.",
     io:[["Đầu vào","Nến thật từ Instance 1"],["Đầu ra","Bản ghi chỉ báo, tín hiệu kèm khoảng cách SL/TP, phát qua Pub/Sub"]],
     points:[
@@ -631,7 +638,7 @@ var MODULES = {
       "Tự nạp lại cấu hình mỗi 10 giây; cấu hình sai thì giữ bản cũ.",
       "Kiểm nến: sắp xếp và bỏ trùng, bỏ nến thiếu giá, cảnh báo khi nguồn im quá 3 khung."
     ]},
-  oe:{axis:"live", name:"OE", sub:"Thực thi lệnh",
+  oe:{axis:"live", name:"OE", sub:"Order Engine · thực thi lệnh",
     role:"Nhận tín hiệu từ Instance 2, kiểm rủi ro, tính khối lượng, đặt lệnh lên sàn, rồi ghi trạng thái về Instance 2. Hiện chạy 2 bản (M5 và M45), mỗi bản một tài khoản.",
     io:[["Đầu vào","Tín hiệu; thông số rủi ro (đọc lại mỗi 3 giây)"],["Đầu ra","Lệnh lên sàn; sổ lệnh, vị thế, rủi ro lên Redis; tin Discord"]],
     points:[
@@ -684,7 +691,7 @@ var MODULES = {
       "Khoá chính chặn nến trùng.",
       "Đã kiểm đối chiếu: 502 cặp đạt, 1 nến lệch, mẫu 4,3 triệu nến không thiếu, không thừa."
     ]},
-  dps:{axis:"bt", name:"DPS", sub:"Mô phỏng dữ liệu và kiểm chứng hành vi hệ thống",
+  dps:{axis:"bt", name:"DPS", sub:"Data Provider Simulator · mô phỏng dữ liệu và kiểm chứng hành vi hệ thống",
     role:"Phát lại nến lịch sử từ kho SQL vào db backtest của Instance 2 theo đồng hồ giả lập, để WE chạy đúng bộ code như DE khi giao dịch thật.",
     io:[["Đầu vào","Kho SQL"],["Đầu ra","Nến cùng định dạng thật, vào db backtest"],["Điều khiển","Nút DPS trên chart của WE, hoặc chạy tay"]],
     points:[
@@ -889,6 +896,68 @@ function showVersions(){
     VERSIONS.map(function(v){ return '<tr><td><b>' + esc(v.ver) + '</b></td><td>' + esc(v.date) + '</td><td>' + esc(v.note) + '</td></tr>'; }).join("") +
     '</tbody></table>' + linkBar();
 }
+/* ---------- Thuật ngữ ---------- */
+var GLOSSARY = [
+  {g:"Các module của hệ thống", items:[
+    ["Auto Trading System", "", "Hệ thống giao dịch tự động: từ dữ liệu giá, tự phân tích, ra tín hiệu và đặt lệnh lên sàn, có kiểm soát rủi ro."],
+    ["DE", "Data Engine", "Bộ xử lý dữ liệu: đọc nến đã đóng, tính chỉ báo, quyết định tín hiệu mua / bán theo chiến lược cấu hình, rồi gửi tín hiệu lên trục Redis.", "de"],
+    ["OE", "Order Engine", "Bộ thực thi lệnh: nhận tín hiệu, kiểm tra rủi ro, tính khối lượng, đặt lệnh lên sàn kèm cắt lỗ / chốt lời, và đối chiếu trạng thái với sàn.", "oe"],
+    ["DPS", "Data Provider Simulator", "Bộ mô phỏng nguồn dữ liệu: phát lại nến lịch sử theo đồng hồ giả lập, đúng định dạng như dữ liệu thật, để kiểm chứng hệ thống trên quá khứ.", "dps"],
+    ["WE", "", "Tên mới dự kiến cho DE khi chạy ở chế độ backtest (trục kiểm chứng riêng).", "we"],
+    ["AOSEN", "", "Nguồn dữ liệu nến riêng của hệ thống: Redis gốc cho nến thời gian thực và API cho nến lịch sử.", "aosen"],
+    ["Quản trị vốn", "Risk management", "Lớp kiểm soát vốn nằm trong OE: giới hạn lỗ mỗi ngày, rủi ro mỗi lệnh và các chốt chặn trước khi vào lệnh.", "risk"]
+  ]},
+  {g:"Dữ liệu và hạ tầng", items:[
+    ["Redis", "", "Cơ sở dữ liệu chạy trên bộ nhớ (RAM), tốc độ rất cao; là trục trung tâm nơi mọi module đọc / ghi nến, tín hiệu và trạng thái.", "redis"],
+    ["Instance 1 / Instance 2", "", "Hai máy chủ Redis. Instance 1 là tầng nguồn: bản sao chỉ đọc chứa nến thật. Instance 2 là tầng xử lý: chứa tín hiệu và trạng thái lệnh."],
+    ["db", "Database", "Một ngăn dữ liệu riêng trong Redis; giao dịch thật và backtest dùng hai ngăn khác nhau."],
+    ["Pub/Sub", "Publish / Subscribe", "Cơ chế phát – nhận tin tức thời: DE phát tín hiệu, OE nghe và nhận ngay."],
+    ["At-most-once", "", "Mỗi tin được giao tối đa một lần; bị lỡ thì không gửi lại. Hệ thống chủ động chọn cách này để không vào lệnh muộn."],
+    ["AOF / RDB", "Append Only File / Redis Database snapshot", "Hai cách Redis ghi dữ liệu xuống ổ đĩa: AOF ghi từng lệnh (mỗi giây), RDB chụp toàn bộ theo chu kỳ."],
+    ["SQL", "Structured Query Language", "Kho dữ liệu dạng bảng, dùng lưu nến lịch sử dài hạn phục vụ backtest.", "sql"],
+    ["Nến", "Candle", "Một khoảng thời gian giá, gồm giá mở, cao, thấp, đóng và khối lượng."],
+    ["Khung thời gian", "Timeframe", "Độ dài một nến: M5 = 5 phút, M45 = 45 phút, H1 = 1 giờ, D1 = 1 ngày, W = 1 tuần."],
+    ["UTC", "Coordinated Universal Time", "Giờ quốc tế chuẩn; mọi mốc thời gian trong hệ thống tính theo UTC (giờ Việt Nam = UTC + 7)."],
+    ["JSON", "JavaScript Object Notation", "Định dạng file dữ liệu dạng văn bản, dễ đọc bằng máy; dùng để xuất kết quả backtest."]
+  ]},
+  {g:"Giao dịch và rủi ro", items:[
+    ["Tín hiệu", "Signal", "Quyết định mua (BUY) hoặc bán (SELL) do DE tính ra tại một nến, kèm khoảng cách cắt lỗ / chốt lời."],
+    ["SL / TP", "Stop Loss / Take Profit", "Mức giá cắt lỗ / chốt lời gắn vào lệnh; đặt trên máy chủ của sàn nên vẫn có hiệu lực khi hệ thống mất kết nối."],
+    ["SLD / TPD", "Stop Loss Distance / Take Profit Distance", "Khoảng cách từ giá vào lệnh tới mức cắt lỗ / chốt lời."],
+    ["OID", "Order ID", "Mã lệnh do sàn cTrader cấp; hệ thống dùng OID để định danh và truy vết từng lệnh."],
+    ["cTrader", "", "Nền tảng giao dịch hệ thống đang kết nối để đặt lệnh.", "san"],
+    ["MT5", "MetaTrader 5", "Nền tảng giao dịch phổ biến; kết nối MT5 nằm trong kế hoạch v1.1."],
+    ["Balance / Equity", "", "Balance: số dư đã chốt. Equity: giá trị tài khoản tính cả lãi / lỗ của các lệnh đang mở."],
+    ["Spread", "", "Chênh lệch giữa giá mua và giá bán tại cùng một thời điểm."],
+    ["Đảo chiều", "Reversal", "Có tín hiệu ngược chiều với lệnh đang mở: đóng lệnh cũ, kiểm rủi ro lại rồi mới mở lệnh mới."],
+    ["Sụt giảm", "Drawdown", "Mức giảm của vốn tính từ đỉnh gần nhất."],
+    ["Dừng khẩn cấp", "Kill switch", "Công tắc dừng giao dịch ngay khi cần."],
+    ["Backtest", "", "Chạy chiến lược trên dữ liệu quá khứ để kiểm chứng."],
+    ["Demo", "", "Tài khoản giao dịch thử bằng tiền ảo trên sàn thật."]
+  ]},
+  {g:"Chỉ báo kỹ thuật", items:[
+    ["SMA", "Simple Moving Average", "Đường trung bình giá đóng của N nến gần nhất."],
+    ["MACD", "Moving Average Convergence Divergence", "Chỉ báo đo độ hội tụ / phân kỳ giữa hai đường trung bình, dùng lọc xu hướng."],
+    ["ATR", "Average True Range", "Biên độ dao động trung bình của giá; dùng để đặt cắt lỗ / chốt lời theo độ biến động."]
+  ]},
+  {g:"Vận hành", items:[
+    ["Heartbeat", "", "Nhịp sống: tín hiệu định kỳ cho biết một module còn hoạt động."],
+    ["Nguyên tử", "Atomic", "Một nhóm thao tác hoặc làm trọn, hoặc không làm gì, không bao giờ dừng giữa chừng."],
+    ["Đối chiếu", "Reconcile", "So trạng thái lệnh trong hệ thống với sàn và sửa theo sàn."]
+  ]}
+];
+function showGlossary(){
+  return '<div class="crumb"><a href="#">Tổng quan</a> › Thuật ngữ</div><h2>Thuật ngữ</h2>' +
+    '<p class="sub">Giải thích các tên viết tắt và thuật ngữ dùng trong tài liệu.</p>' +
+    GLOSSARY.map(function(grp){
+      return '<h3>' + esc(grp.g) + '</h3><table class="rows gloss"><thead><tr><th>Thuật ngữ</th><th>Tên đầy đủ</th><th>Ý nghĩa</th></tr></thead><tbody>' +
+        grp.items.map(function(t){
+          var ten = t[3] ? '<a href="#m-' + t[3] + '"><b>' + esc(t[0]) + '</b></a>' : '<b>' + esc(t[0]) + '</b>';
+          return '<tr><td>' + ten + '</td><td>' + (t[1] ? esc(t[1]) : '<span class="nofull">—</span>') + '</td><td>' + esc(t[2]) + '</td></tr>';
+        }).join("") + '</tbody></table>';
+    }).join("") + linkBar();
+}
+
 function showModule(id){
   var m = MODULES[id]; if (!m) return null;
   var h = '<div class="crumb"><a href="#">Tổng quan</a> › ' + AX[m.axis] + '</div><h2>' + esc(m.name) + '</h2>' +
@@ -932,7 +1001,7 @@ function showView(v){
   qa("svg.map").forEach(function(s){
     if (s.getAttribute("data-view") === v) s.removeAttribute("hidden"); else s.setAttribute("hidden", "");
   });
-  qa(".dg-note").forEach(function(p){ p.hidden = p.getAttribute("data-note") !== v; });
+  qa(".dg-note[data-note]").forEach(function(p){ p.hidden = p.getAttribute("data-note") !== v; });
 }
 function axisOf(k){
   if (k.indexOf("m-") === 0 && MODULES[k.slice(2)]) return MODULES[k.slice(2)].axis;
@@ -965,6 +1034,7 @@ function route(){
   var out = null;
   if (h === "lo-trinh") out = showRoadmap();
   else if (h === "phien-ban") out = showVersions();
+  else if (h === "thuat-ngu") out = showGlossary();
   else if (h.indexOf("m-") === 0) out = showModule(h.slice(2));
   else if (h.indexOf("r-") === 0) out = showRow(h);
   else if (h.indexOf("e-") === 0) out = showEdge(h);
@@ -977,7 +1047,7 @@ function route(){
   closeDrawer();
   qa(".mnav [data-act]").forEach(function(b){
     var a = b.getAttribute("data-act");
-    b.classList.toggle("on", (a === "home" && current === "") || (a === "road" && current === "lo-trinh"));
+    b.classList.toggle("on", (a === "home" && current === "") || (a === "road" && current === "lo-trinh") || (a === "terms" && current === "thuat-ngu"));
   });
   var cp = document.getElementById("copyLink");
   if (cp) cp.addEventListener("click", function(){
@@ -1006,6 +1076,7 @@ qa(".mnav [data-act]").forEach(function(b){
     if (a === "home"){ go(""); window.scrollTo({top:0, behavior:"smooth"}); }
     else if (a === "map"){ document.querySelector(".dg").scrollIntoView({behavior:"smooth", block:"start"}); }
     else if (a === "road"){ go("lo-trinh"); }
+    else if (a === "terms"){ go("thuat-ngu"); }
   });
 });
 
